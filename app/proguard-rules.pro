@@ -1,0 +1,4 @@
+-keep class com.viplhim.app.** { *; }
+-keep class org.concentus.** { *; }
+-dontwarn org.concentus.**
+-dontwarn okio.**

@@ -1,0 +1,4 @@
+# Reemplazá tu-dominio.com por tu dominio real. Caddy genera HTTPS/WSS automático.
+tu-dominio.com {
+    reverse_proxy localhost:8080
+}

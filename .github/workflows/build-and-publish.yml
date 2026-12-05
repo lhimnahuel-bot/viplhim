@@ -1,0 +1,79 @@
+name: Compilar APK y Publicar Enlace
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configurar Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Preparar Keystore automático
+        id: ks
+        run: |
+          if [ -n "${{ secrets.VIPLHIM_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.VIPLHIM_KEYSTORE_B64 }}" | base64 -d > viplhim.jks
+            PASS="${{ secrets.VIPLHIM_KEYSTORE_PASS }}"
+          else
+            PASS="viplhim_release_2026"
+            keytool -genkey -v -keystore viplhim.jks -keyalg RSA -keysize 2048 -validity 10000 -alias viplhim -storepass "$PASS" -keypass "$PASS" -dname "CN=VIPLHIM,O=Private,C=AR"
+          fi
+          SHA=$(keytool -list -v -keystore viplhim.jks -alias viplhim -storepass "$PASS" | grep "SHA256:" | awk '{print $2}')
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "pass=$PASS" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar APK Release firmado
+        env:
+          VIPLHIM_KEYSTORE_PATH: ${{ github.workspace }}/viplhim.jks
+          VIPLHIM_KEYSTORE_PASS: ${{ steps.ks.outputs.pass }}
+          VIPLHIM_KEY_ALIAS: viplhim
+          VIPLHIM_KEY_PASS: ${{ steps.ks.outputs.pass }}
+          VIPLHIM_INVITE_BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk web/viplhim.apk
+          sed -i "s/REEMPLAZAR_CON_SHA256_DE_TU_KEYSTORE/${{ steps.ks.outputs.sha256 }}/" web/.well-known/assetlinks.json
+
+      - name: Publicar APK en GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.0.${{ github.run_number }}
+          files: web/viplhim.apk
+
+      - name: Subir web + APK a GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy-pages:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
