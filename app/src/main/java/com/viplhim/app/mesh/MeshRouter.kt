@@ -193,30 +193,35 @@ class MeshRouter(
             PacketType.IDENT -> handleIdent(p, plain)
             PacketType.ALERT -> handleAlert(p, ch, plain)
             PacketType.ACK -> handleAck(p, ch, plain)
-            PacketType.TEXT -> listener.onText(p.origin, ch, nameOf(p.origin), String(plain, Charsets.UTF_8))
-            PacketType.MODULE -> listener.onModuleSync(p.origin, ch, nameOf(p.origin), String(plain, Charsets.UTF_8))
+            PacketType.TEXT -> if (plain.size <= MAX_TEXT) {
+                listener.onText(p.origin, ch, nameOf(p.origin), String(plain, Charsets.UTF_8))
+            }
+            PacketType.MODULE -> if (plain.size <= MAX_MODULE_JSON) {
+                listener.onModuleSync(p.origin, ch, nameOf(p.origin), String(plain, Charsets.UTF_8))
+            }
         }
     }
 
     private fun handleIdent(p: MeshPacket, plain: ByteArray) {
-        if (plain.isEmpty()) return
+        if (plain.isEmpty() || plain.size > 256) return
         val nl = plain[0].toInt() and 0xFF
-        if (nl < 1 || 1 + nl + 60 > plain.size) return
+        if (nl !in 1..16 || 1 + nl + 60 > plain.size) return
         val name = String(plain, 1, nl, Charsets.UTF_8)
         val pub = plain.copyOfRange(1 + nl, plain.size)
+        if (pub.size !in 60..160) return
         if (identity.learn(p.origin, name, pub) == Identity.Learned.CHANGED) {
             listener.onIdentityChanged(p.origin, name)
         }
     }
 
     private fun handleAlert(p: MeshPacket, ch: Int, plain: ByteArray) {
-        if (plain.size < 7) return
+        if (plain.size !in 7..256) return
         val b = ByteBuffer.wrap(plain)
         val kind = b.get()
         val dest = b.int
         val lv = b.get()
         val sl = b.get().toInt() and 0xFF
-        if (sl > b.remaining()) return
+        if (sl !in 1..128 || sl > b.remaining()) return
         val sig = ByteArray(sl)
         b.get(sig)
 
@@ -225,7 +230,9 @@ class MeshRouter(
         if (b.remaining() >= 17 && b.get().toInt() == 1) {
             lat = b.double
             lon = b.double
+            if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) return
         }
+        if (kind.toInt() !in 0..1 || lv.toInt() !in 0..3) return
 
         val peer = identity.peers[p.origin]
         var verified = false
@@ -239,17 +246,17 @@ class MeshRouter(
     }
 
     private fun handleAck(p: MeshPacket, ch: Int, plain: ByteArray) {
-        if (plain.size < 7) return
+        if (plain.size !in 7..160) return
         val b = ByteBuffer.wrap(plain)
         val kind = b.get()
         val dest = b.int
         val lv = b.get()
         val sl = b.get().toInt() and 0xFF
-        if (dest != myId || sl > b.remaining()) return
+        if (dest != myId || kind.toInt() != 1 || lv.toInt() != 0 || sl !in 1..128 || sl > b.remaining()) return
         val sig = ByteArray(sl)
         b.get(sig)
         val peer = identity.peers[p.origin]
-        if (peer != null && !identity.verify(peer.pub, signed("ACK00", ch, p.origin, p.epoch, p.seq, kind, dest, lv), sig)) return
+        if (peer == null || !identity.verify(peer.pub, signed("ACK00", ch, p.origin, p.epoch, p.seq, kind, dest, lv), sig)) return
         listener.onAck(p.origin, nameOf(p.origin))
     }
 }

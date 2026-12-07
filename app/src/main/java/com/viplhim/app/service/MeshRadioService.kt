@@ -58,6 +58,7 @@ class MeshRadioService : Service() {
     @Volatile var lastAck: String? = null
     @Volatile var warning: String? = null
     @Volatile var moduleVersion = 0L
+    @Volatile var micError = false
     val log = CopyOnWriteArrayList<String>()
 
     override fun onCreate() {
@@ -86,23 +87,33 @@ class MeshRadioService : Service() {
             }
             return START_STICKY
         }
-        goForeground(store.blind)
+        if (!goForeground(store.blind)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (a == ACTION_RELOAD && started) stopMesh()
         if (!started) startMesh()
         return START_STICKY
     }
 
-    private fun goForeground(blind: Boolean) {
+    private fun goForeground(blind: Boolean): Boolean {
         val n = notification(blind)
-        if (Build.VERSION.SDK_INT >= 29) {
-            val type = if (blind) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        return try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                if (!blind && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                startForeground(2001, n, type)
             } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                startForeground(2001, n)
             }
-            startForeground(2001, n, type)
-        } else {
-            startForeground(2001, n)
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
         }
     }
 
@@ -150,7 +161,7 @@ class MeshRadioService : Service() {
                             moduleVersion++
                         }
                         "ck_add" -> {
-                            om.addChecklistItem(j.getString("t"))
+                            om.addChecklistItem(j.getString("t"), j.getString("id"))
                             moduleVersion++
                         }
                     }
@@ -193,12 +204,24 @@ class MeshRadioService : Service() {
         router = r
         r.start()
 
+        micError = false
         if (!blind) {
             val a = AudioEngine { opus -> router?.sendVoice(opus) }
             a.onTransmissionEnded = { router?.sendEot() }
-            a.startPlayback()
-            a.startCapture()
-            audio = a
+            try {
+                a.startPlayback()
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    a.startCapture()
+                }
+                micError = a.micError
+                audio = a
+            } catch (_: Exception) {
+                a.shutdown()
+                micError = true
+            }
+        } else if (!blind) {
+            micError = true
         }
 
         wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -230,12 +253,16 @@ class MeshRadioService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun lastGps(): Pair<Double, Double>? {
-        if (!store.shareGpsOnAlert) return null
+        if (!store.shareGpsOnAlert || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return null
         return try {
             val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            loc?.let { it.latitude to it.longitude }
+            val loc = listOfNotNull(
+                lm.getLastKnownLocation(LocationManager.GPS_PROVIDER),
+                lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            ).maxByOrNull { it.time }
+            if (loc == null || System.currentTimeMillis() - loc.time > 10 * 60_000L) null
+            else loc.latitude to loc.longitude
         } catch (_: Exception) {
             null
         }
@@ -268,8 +295,8 @@ class MeshRadioService : Service() {
         router?.sendModuleSync(payload)
     }
 
-    fun syncChecklistAdd(text: String) {
-        val payload = JSONObject().put("op", "ck_add").put("t", text).toString()
+    fun syncChecklistAdd(id: String, text: String) {
+        val payload = JSONObject().put("op", "ck_add").put("id", id).put("t", text).toString()
         router?.sendModuleSync(payload)
     }
 

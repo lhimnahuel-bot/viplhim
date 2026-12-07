@@ -18,14 +18,16 @@ android {
         applicationId = "com.viplhim.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 40
-        versionName = "4.0.0"
+        val buildNumber = providers.gradleProperty("viplhim.buildNumber").orNull?.toIntOrNull() ?: 0
+        versionCode = 40 + buildNumber
+        versionName = providers.gradleProperty("viplhim.versionName").orNull ?: "4.0.0"
 
         // Cambiá esto por tu dominio real (o configurá VIPLHIM_INVITE_BASE en gradle/CI)
         val inviteBase = System.getenv("VIPLHIM_INVITE_BASE")
             ?: project.findProperty("viplhim.inviteBase")?.toString()
             ?: "https://TU-DOMINIO.com"
-        buildConfigField("String", "INVITE_BASE", "\"$inviteBase\"")
+        val inviteBaseLiteral = "\"" + inviteBase.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        buildConfigField("String", "INVITE_BASE", inviteBaseLiteral)
         manifestPlaceholders["inviteHost"] = inviteBase.removePrefix("https://").removePrefix("http://").substringBefore("/")
     }
 
@@ -84,7 +86,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.google.android.gms:play-services-nearby:19.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    implementation("org.concentus:Concentus:1.0.2")
+    implementation("com.github.lostromb.Concentus:Concentus:6c2328dc19")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

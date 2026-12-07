@@ -29,7 +29,7 @@ class ServerTransport(
     private var onPacket: ((String, ByteArray) -> Unit)? = null
     private var onChanged: (() -> Unit)? = null
 
-    override fun isAvailable(): Boolean = url.startsWith("ws://") || url.startsWith("wss://")
+    override fun isAvailable(): Boolean = url.startsWith("wss://", ignoreCase = true)
     override fun neighborCount(): Int = if (up) 1 else 0
 
     override fun start(onPacket: (fromId: String, data: ByteArray) -> Unit, onNeighborsChanged: () -> Unit) {

@@ -1,75 +1,126 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-AR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VIPLHIM — Comunicación privada sin internet</title>
+  <meta name="theme-color" content="#071a2a">
+  <meta name="description" content="VIPLHIM conecta por voz, mensajes breves y alertas a equipos cercanos, incluso cuando no hay señal celular.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VIPLHIM">
+  <meta property="og:title" content="VIPLHIM — Cuando se cae la señal, seguís en contacto">
+  <meta property="og:description" content="Voz, mensajes breves y alertas entre teléfonos cercanos. Para equipos de trabajo, comercios, viajes y familia.">
+  <meta property="og:url" content="https://TU-DOMINIO.com/j/">
+  <meta property="og:image" content="https://TU-DOMINIO.com/viplhim-share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="VIPLHIM: cuando se cae la señal, seguís en contacto">
+  <meta name="twitter:card" content="summary">
+  <title>VIPLHIM — Cuando se cae la señal, seguís en contacto</title>
   <style>
-    :root { --bg:#0b1220; --card:#131c2e; --accent:#2563eb; --ok:#10b981; --wa:#25D366; --text:#f1f5f9; --muted:#94a3b8; }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); padding:1.25rem; }
-    .wrap { max-width:480px; margin:0 auto; }
-    .card { background:var(--card); border:1px solid #1e293b; border-radius:16px; padding:1.5rem; box-shadow:0 12px 30px rgba(0,0,0,.35); }
-    .badge { display:inline-block; background:#1e3a8a; color:#93c5fd; font-size:.78rem; font-weight:700; padding:.25rem .65rem; border-radius:999px; margin-bottom:.75rem; }
-    h1 { margin:.25rem 0 .5rem; font-size:1.75rem; }
-    p { color:var(--muted); line-height:1.5; margin:.5rem 0 1.25rem; }
-    .step { background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:1rem; margin-bottom:1rem; }
-    .step h2 { font-size:1rem; margin:0 0 .4rem; color:#e2e8f0; }
-    .btn { display:block; width:100%; text-align:center; text-decoration:none; font-weight:700; padding:.9rem 1rem; border-radius:10px; border:0; cursor:pointer; font-size:1rem; margin-top:.6rem; }
-    .btn-primary { background:var(--accent); color:#fff; }
-    .btn-ok { background:var(--ok); color:#052e16; }
-    .btn-wa { background:var(--wa); color:#052e16; }
-    .btn-ghost { background:#1e293b; color:#e2e8f0; font-size:.9rem; }
-    .note { font-size:.82rem; color:var(--muted); margin-top:.5rem; }
-    .hidden { display:none; }
+    :root { color-scheme: dark; --bg:#071a2a; --panel:#102838; --panel2:#153348; --line:#2c4a5d; --text:#f3f7fa; --muted:#bfd0d8; --cyan:#69c9db; --blue:#1f6ed4; --green:#37c992; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 85% 0%,#143243 0,transparent 42%),var(--bg); color:var(--text); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    a { color:inherit; }
+    .wrap { width:min(100% - 32px,980px); margin:auto; }
+    header { padding:24px 0; display:flex; align-items:center; gap:12px; font-weight:800; letter-spacing:.08em; }
+    .mark { width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#1f6ed4,#69c9db);color:#071a2a;font-size:18px; }
+    .pill { color:var(--cyan);font-size:.76rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase; }
+    .hero { padding:46px 0 54px; max-width:790px; }
+    h1 { margin:12px 0 18px; max-width:760px; font-size:clamp(2.35rem,7vw,5rem); line-height:1.02; letter-spacing:-.055em; }
+    h1 span { color:var(--cyan); }
+    .lead { max-width:690px; color:var(--muted);font-size:clamp(1.05rem,2vw,1.23rem); }
+    .actions { display:flex; flex-wrap:wrap; gap:12px; margin:28px 0 14px; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; min-height:50px; padding:12px 19px; border-radius:12px; font-weight:800; text-decoration:none; transition:transform .15s,filter .15s; }
+    .btn:hover { transform:translateY(-2px);filter:brightness(1.08); }
+    .btn:focus-visible { outline:3px solid var(--cyan);outline-offset:3px; }
+    .btn-main { color:#fff;background:var(--blue); }
+    .btn-wa { color:#062321;background:#37c992; }
+    .btn-alt { border:1px solid #496775;color:#e7f1f3;background:#142d39; }
+    .note { max-width:680px;color:#90a4b5;font-size:.86rem; }
+    .invite { display:none; margin:22px 0;padding:20px;border:1px solid #3d6b78;border-radius:16px;background:#132e38; }
+    .invite h2 { margin:0 0 6px;font-size:1.2rem; }
+    .grid { display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:10px 0 54px; }
+    .card { padding:20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(155deg,var(--panel2),var(--panel)); }
+    .card .icon { font-size:1.4rem; }
+    h2 { letter-spacing:-.025em; }
+    .card h2 { margin:8px 0 5px;font-size:1.08rem; }
+    .card p { margin:0;color:var(--muted);font-size:.94rem; }
+    .how { border-top:1px solid var(--line);padding:32px 0 45px; }
+    .how h2 { margin:0 0 18px;font-size:1.65rem; }
+    .steps { display:grid;grid-template-columns:repeat(3,1fr);gap:20px; }
+    .step { display:flex;gap:12px;color:var(--muted); }
+    .num { flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#1a3b45;color:#83dfcd;font-weight:800; }
+    .step b { display:block;color:var(--text); }
+    .disclaimer { margin:0 0 38px;padding:14px 16px;border-left:3px solid #72dbc8;background:#102532;color:#bfd0d4;font-size:.9rem; }
+    footer { padding:20px 0 34px;border-top:1px solid var(--line);color:#8296a7;font-size:.83rem; }
+    .hidden { display:none!important; }
+    @media(max-width:700px) { .hero { padding:34px 0 40px; }.grid,.steps { grid-template-columns:1fr; }.grid { gap:10px;margin-bottom:40px; }.actions .btn { width:100%; }.card { padding:17px; } }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important;transition:none!important; } }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
-      <span class="badge">CIFRADO DE EXTREMO A EXTREMO • ANDROID</span>
-      <h1>VIPLHIM</h1>
-      <p id="subtitle">Red privada de voz, mensajes y alertas. Funciona directo entre teléfonos sin internet ni servidores obligatorios.</p>
+    <header><div class="mark" aria-hidden="true">V</div><span>VIPLHIM</span></header>
+    <main>
+      <section class="hero" aria-labelledby="headline">
+        <div class="pill">Comunicación para Android</div>
+        <h1 id="headline">Cuando se cae la señal, <span>seguís en contacto.</span></h1>
+        <p class="lead">Hablá, mandá mensajes breves y compartí alertas con tu equipo cuando los teléfonos están cerca. VIPLHIM crea una red local por Bluetooth y conexiones cercanas, sin depender de datos móviles. Los grupos se comparten mediante invitación y vos elegís cuándo incluir ubicación en una alerta.</p>
+        <div class="actions">
+          <a class="btn btn-main" href="../viplhim.apk" download>Descargar VIPLHIM para Android</a>
+          <a class="btn btn-wa" id="shareBtn" href="#">Compartir por WhatsApp</a>
+        </div>
+        <p class="note">Para cuadrillas, comercios, viajes, actividades al aire libre y familias. El alcance depende de los teléfonos, el entorno y los obstáculos.</p>
+        <section class="invite" id="inviteBox" aria-labelledby="inviteTitle">
+          <h2 id="inviteTitle">Te invitaron a un grupo privado</h2>
+          <p class="note">Instalá VIPLHIM y abrí la invitación en tu teléfono. El código está en el fragmento del enlace y esta página no lo envía al servidor.</p>
+          <div class="actions">
+            <a class="btn btn-main" id="openBtn" href="#">Abrir VIPLHIM</a>
+            <button class="btn btn-alt" id="copyBtn" type="button">Copiar invitación</button>
+          </div>
+        </section>
+      </section>
 
-      <div class="step">
-        <h2>1. Descargá e instalá la app</h2>
-        <div class="note">Si Android pide permiso para instalar desde este navegador, tocá <strong>Permitir</strong>.</div>
-        <a id="apkBtn" class="btn btn-primary" href="../viplhim.apk">Descargar VIPLHIM (.apk)</a>
-      </div>
+      <section class="grid" aria-label="Usos de VIPLHIM">
+        <article class="card"><div class="icon" aria-hidden="true">◉</div><h2>Equipos y comercios</h2><p>Coordiná tareas y avisos rápidos entre personas que trabajan en el mismo lugar.</p></article>
+        <article class="card"><div class="icon" aria-hidden="true">↗</div><h2>Viajes y campo</h2><p>Mantené al grupo comunicado en rutas, excursiones y zonas con poca cobertura.</p></article>
+        <article class="card"><div class="icon" aria-hidden="true">⌂</div><h2>Familia y comunidad</h2><p>Armá un grupo privado para coordinarte con quienes están cerca.</p></article>
+        <article class="card"><div class="icon" aria-hidden="true">◇</div><h2>Privacidad clara</h2><p>Entrás con invitación; el GPS solo se incluye en alertas urgentes si lo activás.</p></article>
+      </section>
 
-      <div id="inviteBox" class="step hidden">
-        <h2>2. Entrá a tu grupo privado</h2>
-        <div class="note">Tu clave viaja solo en este enlace (nunca se envía al servidor web).</div>
-        <a id="openBtn" class="btn btn-ok" href="#">Abrir mi invitación en VIPLHIM</a>
-        <button id="copyBtn" class="btn btn-ghost" type="button">Copiar código de invitación</button>
-      </div>
-
-      <a id="waBtn" class="btn btn-wa" href="#">Compartir este enlace por WhatsApp</a>
-
-      <p class="note">Cada persona usa su propia identidad cifrada en el teléfono. Nadie fuera del grupo puede escuchar.</p>
-    </div>
+      <section class="how" aria-labelledby="howTitle">
+        <h2 id="howTitle">Empezá en tres pasos</h2>
+        <div class="steps">
+          <div class="step"><span class="num">1</span><div><b>Descargá la app</b>Instalala en teléfonos Android.</div></div>
+          <div class="step"><span class="num">2</span><div><b>Creá un grupo</b>Elegí el nombre y quiénes participan.</div></div>
+          <div class="step"><span class="num">3</span><div><b>Invitá por WhatsApp</b>Compartí el enlace privado con tu equipo.</div></div>
+        </div>
+      </section>
+      <p class="disclaimer">La comunicación directa funciona entre dispositivos cercanos y requiere Bluetooth y permisos habilitados. Para conectar ubicaciones lejanas se puede configurar un relé propio con internet. No reemplaza los sistemas de emergencia ni garantiza cobertura fuera del alcance de la red local.</p>
+    </main>
+    <footer>VIPLHIM · Red privada de voz, mensajes y alertas para Android.</footer>
   </div>
-
   <script>
     (function () {
-      var hash = location.hash ? location.hash.slice(1) : "";
-      if (hash) {
-        document.getElementById("inviteBox").classList.remove("hidden");
-        document.getElementById("openBtn").href =
-          "intent://join?d=" + encodeURIComponent(hash) +
-          "#Intent;scheme=viplhim;package=com.viplhim.app;end";
+      var invite = window.location.hash ? window.location.hash.slice(1) : "";
+      var inviteBox = document.getElementById("inviteBox");
+      if (invite) {
+        inviteBox.style.display = "block";
+        document.getElementById("shareBtn").textContent = "Compartir invitación por WhatsApp";
+        document.getElementById("openBtn").href = "intent://join?d=" + encodeURIComponent(invite) + "#Intent;scheme=viplhim;package=com.viplhim.app;end";
         document.getElementById("copyBtn").addEventListener("click", function () {
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(location.href).then(function () {
-              document.getElementById("copyBtn").textContent = "¡Enlace copiado! Pegalo en la app";
-            });
+          var button = this;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(window.location.href).then(function () { button.textContent = "Invitación copiada"; }, function () { window.prompt("Copiá la invitación:", window.location.href); });
           } else {
-            prompt("Copiá este enlace y pegalo en VIPLHIM:", location.href);
+            window.prompt("Copiá la invitación:", window.location.href);
           }
         });
       }
-      document.getElementById("waBtn").href =
-        "https://wa.me/?text=" + encodeURIComponent("Descargá VIPLHIM para comunicarnos en privado sin internet: " + location.href);
+      var message = invite
+        ? "Te invito a sumarte a nuestro grupo privado en VIPLHIM. Instalá la app para Android y abrí esta invitación: " + window.location.href
+        : "¿Se corta la señal en tu trabajo, comercio o viaje? Con VIPLHIM podés hablar y mandar mensajes breves con tu equipo cuando los teléfonos están cerca, sin datos móviles. Descargá la app y armá tu grupo: " + window.location.href;
+      document.getElementById("shareBtn").href = "https://wa.me/?text=" + encodeURIComponent(message);
     })();
   </script>
 </body>

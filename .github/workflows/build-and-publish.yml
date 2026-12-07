@@ -1,8 +1,8 @@
-name: Compilar APK y Publicar Enlace
+name: Compilar APK y publicar sitio
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -30,30 +30,36 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Preparar Keystore automático
+      - name: Preparar keystore persistente
         id: ks
-        run: |
-          if [ -n "${{ secrets.VIPLHIM_KEYSTORE_B64 }}" ]; then
-            echo "${{ secrets.VIPLHIM_KEYSTORE_B64 }}" | base64 -d > viplhim.jks
-            PASS="${{ secrets.VIPLHIM_KEYSTORE_PASS }}"
-          else
-            PASS="viplhim_release_2026"
-            keytool -genkey -v -keystore viplhim.jks -keyalg RSA -keysize 2048 -validity 10000 -alias viplhim -storepass "$PASS" -keypass "$PASS" -dname "CN=VIPLHIM,O=Private,C=AR"
-          fi
-          SHA=$(keytool -list -v -keystore viplhim.jks -alias viplhim -storepass "$PASS" | grep "SHA256:" | awk '{print $2}')
-          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
-          echo "pass=$PASS" >> "$GITHUB_OUTPUT"
-
-      - name: Compilar APK Release firmado
         env:
-          VIPLHIM_KEYSTORE_PATH: ${{ github.workspace }}/viplhim.jks
-          VIPLHIM_KEYSTORE_PASS: ${{ steps.ks.outputs.pass }}
-          VIPLHIM_KEY_ALIAS: viplhim
-          VIPLHIM_KEY_PASS: ${{ steps.ks.outputs.pass }}
-          VIPLHIM_INVITE_BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          KEYSTORE_B64: ${{ secrets.VIPLHIM_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.VIPLHIM_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.VIPLHIM_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.VIPLHIM_KEY_PASS }}
         run: |
-          gradle assembleRelease --no-daemon
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "Faltan secretos VIPLHIM_KEYSTORE_B64, VIPLHIM_KEYSTORE_PASS, VIPLHIM_KEY_ALIAS o VIPLHIM_KEY_PASS. Configurá una clave persistente antes de publicar versiones." >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/viplhim-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/viplhim-release.jks" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASS >/dev/null
+          echo "sha256=$(keytool -list -v -keystore "$RUNNER_TEMP/viplhim-release.jks" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASS | awk -F': ' '/SHA256:/{print $2; exit}')" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar APK firmado
+        env:
+          VIPLHIM_KEYSTORE_PATH: ${{ runner.temp }}/viplhim-release.jks
+          VIPLHIM_KEYSTORE_PASS: ${{ secrets.VIPLHIM_KEYSTORE_PASS }}
+          VIPLHIM_KEY_ALIAS: ${{ secrets.VIPLHIM_KEY_ALIAS }}
+          VIPLHIM_KEY_PASS: ${{ secrets.VIPLHIM_KEY_PASS }}
+          VIPLHIM_INVITE_BASE: ${{ vars.VIPLHIM_INVITE_BASE || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          SITE_BASE: ${{ vars.VIPLHIM_INVITE_BASE || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: |
+          gradle -Pviplhim.buildNumber="$GITHUB_RUN_NUMBER" -Pviplhim.versionName="v4.0.$GITHUB_RUN_NUMBER" assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk web/viplhim.apk
+          SITE_BASE="${SITE_BASE%/}"
+          sed -i "s#https://TU-DOMINIO.com#${SITE_BASE}#g" web/j/index.html
           sed -i "s/REEMPLAZAR_CON_SHA256_DE_TU_KEYSTORE/${{ steps.ks.outputs.sha256 }}/" web/.well-known/assetlinks.json
 
       - name: Publicar APK en GitHub Releases
@@ -62,7 +68,10 @@ jobs:
           tag_name: v4.0.${{ github.run_number }}
           files: web/viplhim.apk
 
-      - name: Subir web + APK a GitHub Pages
+      - name: Preparar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir web + APK a Pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: web

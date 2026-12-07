@@ -11,13 +11,14 @@ const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'web');
 const APK_PATH = process.env.APK_PATH || path.join(WEB_DIR, 'viplhim.apk');
 const MAX_FRAME = 4096;
 const MAX_PER_SEC = 120;
+const MAX_PEERS_PER_ROOM = 64;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 const rooms = new Map(); // roomId -> Set<socket>
 
 function authOk(room, ts, mac) {
   const key = ROOMS[room];
-  if (!key || !Number.isFinite(ts) || !mac) return false;
+  if (!key || !/^[0-9a-f]{64}$/i.test(key) || !Number.isFinite(ts) || !/^[0-9a-f]{64}$/i.test(mac)) return false;
   if (Math.abs(Date.now() / 1000 - ts) > 120) return false;
   const exp = crypto.createHmac('sha256', Buffer.from(key, 'hex')).update(`${room}|${ts}`).digest('hex');
   const a = Buffer.from(exp);
@@ -96,7 +97,15 @@ const server = http.createServer((req, res) => {
 
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
-  if (!key) return socket.destroy();
+  const keyBytes = typeof key === 'string' ? Buffer.from(key, 'base64') : Buffer.alloc(0);
+  const connection = (req.headers.connection || '').toLowerCase().split(/\s*,\s*/);
+  if (
+    (req.headers.upgrade || '').toLowerCase() !== 'websocket' ||
+    !connection.includes('upgrade') ||
+    req.headers['sec-websocket-version'] !== '13' ||
+    keyBytes.length !== 16 ||
+    keyBytes.toString('base64') !== key
+  ) return socket.destroy();
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write(
     'HTTP/1.1 101 Switching Protocols\r\n' +
@@ -130,8 +139,9 @@ server.on('upgrade', (req, socket) => {
     while (buf.length >= 2) {
       const b0 = buf[0];
       const b1 = buf[1];
+      if ((b0 & 0x80) === 0 || (b0 & 0x70) !== 0 || (b1 & 0x80) === 0) return socket.destroy();
       const opcode = b0 & 0x0f;
-      const masked = (b1 & 0x80) !== 0;
+      if (![0x1, 0x2, 0x8, 0x9, 0xA].includes(opcode)) return socket.destroy();
       let len = b1 & 0x7f;
       let offset = 2;
 
@@ -141,22 +151,21 @@ server.on('upgrade', (req, socket) => {
         offset = 4;
       } else if (len === 127) {
         if (buf.length < 10) return;
-        len = Number(buf.readBigUInt64BE(2));
+        const wideLen = buf.readBigUInt64BE(2);
+        if (wideLen > BigInt(MAX_FRAME)) return socket.destroy();
+        len = Number(wideLen);
         offset = 10;
       }
 
       if (len > MAX_FRAME) return socket.destroy();
-      const maskLen = masked ? 4 : 0;
+      if (opcode >= 0x8 && len > 125) return socket.destroy();
+      const maskLen = 4;
       if (buf.length < offset + maskLen + len) return;
 
       const payload = Buffer.alloc(len);
-      if (masked) {
-        const mask = buf.subarray(offset, offset + 4);
-        const raw = buf.subarray(offset + 4, offset + 4 + len);
-        for (let i = 0; i < len; i++) payload[i] = raw[i] ^ mask[i % 4];
-      } else {
-        buf.copy(payload, 0, offset, offset + len);
-      }
+      const mask = buf.subarray(offset, offset + 4);
+      const raw = buf.subarray(offset + 4, offset + 4 + len);
+      for (let i = 0; i < len; i++) payload[i] = raw[i] ^ mask[i % 4];
       buf = buf.subarray(offset + maskLen + len);
 
       if (opcode === 0x8) return socket.destroy(); // Close
@@ -173,8 +182,9 @@ server.on('upgrade', (req, socket) => {
           return socket.destroy();
         }
         room = parts[1];
-        clearTimeout(timer);
         if (!rooms.has(room)) rooms.set(room, new Set());
+        if (rooms.get(room).size >= MAX_PEERS_PER_ROOM) return socket.destroy();
+        clearTimeout(timer);
         rooms.get(room).add(socket);
         sendText(socket, 'OK');
         continue;

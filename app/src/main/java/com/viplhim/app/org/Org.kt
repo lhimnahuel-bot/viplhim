@@ -237,10 +237,10 @@ class OrgManager(private val store: SecureStore) {
         updateModules { m -> m.copy(quickButtons = m.quickButtons.filterNot { it.id == id }) }
     }
 
-    fun addChecklistItem(text: String) {
-        if (text.isBlank()) return
+    fun addChecklistItem(text: String, id: String = "ck_${System.currentTimeMillis()}_${(0..9999).random()}") {
+        if (text.isBlank() || id.isBlank()) return
         updateModules { m ->
-            val id = "ck_${System.currentTimeMillis() % 100000}"
+            if (m.checklist.any { it.id == id }) return@updateModules m
             m.copy(checklist = m.checklist + ChecklistItemDef(id, text.trim().take(60), false))
         }
     }

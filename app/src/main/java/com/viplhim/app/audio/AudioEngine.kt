@@ -30,7 +30,10 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
     @Volatile var vox: Boolean = false
     var onTransmissionEnded: (() -> Unit)? = null
 
-    @Volatile private var running = false
+    @Volatile private var captureRunning = false
+    @Volatile private var playbackRunning = false
+    @Volatile var micError = true
+        private set
     private var recorder: AudioRecord? = null
     private var player: AudioTrack? = null
     private var aec: AcousticEchoCanceler? = null
@@ -41,11 +44,10 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
 
     @SuppressLint("MissingPermission")
     fun startCapture() {
-        if (running) return
-        running = true
-        val minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val bufBytes = maxOf(minBuf, FRAME_SAMPLES * 2 * 4)
+        if (captureRunning) return
         val rec = try {
+            val minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufBytes = maxOf(minBuf, FRAME_SAMPLES * 2 * 4)
             AudioRecord(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 RATE,
@@ -62,6 +64,9 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
             return
         }
 
+        captureRunning = true
+        micError = false
+
         try {
             if (AcousticEchoCanceler.isAvailable()) {
                 aec = AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true }
@@ -72,7 +77,15 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
         } catch (_: Exception) {}
 
         recorder = rec
-        rec.startRecording()
+        try {
+            rec.startRecording()
+        } catch (_: Exception) {
+            micError = true
+            captureRunning = false
+            recorder = null
+            rec.release()
+            return
+        }
 
         captureExec.execute {
             val enc = OpusEncoder(RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP).apply {
@@ -84,8 +97,13 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
             var transmitting = false
             var lastVoiceMs = 0L
 
-            while (running) {
+            while (captureRunning) {
                 val read = rec.read(pcm, 0, FRAME_SAMPLES)
+                if (read < 0) {
+                    micError = true
+                    captureRunning = false
+                    break
+                }
                 if (read != FRAME_SAMPLES) continue
 
                 val now = System.currentTimeMillis()
@@ -140,6 +158,7 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
             .build()
         track.play()
         player = track
+        playbackRunning = true
     }
 
     fun onRemoteVoice(origin: Int, seq: Int, opus: ByteArray) {
@@ -153,7 +172,7 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
         }
         if (n > 0) {
             synchronized(playLock) {
-                if (running) track.write(pcm, 0, n)
+                if (playbackRunning) track.write(pcm, 0, n)
             }
         }
     }
@@ -166,12 +185,13 @@ class AudioEngine(private val onOpusFrame: (ByteArray) -> Unit) {
             (sin(2.0 * PI * 1050.0 * i / RATE) * 5000).toInt().toShort()
         }
         synchronized(playLock) {
-            if (running) track.write(beep, 0, beep.size)
+            if (playbackRunning) track.write(beep, 0, beep.size)
         }
     }
 
     fun shutdown() {
-        running = false
+        captureRunning = false
+        playbackRunning = false
         captureExec.shutdownNow()
         try { aec?.release() } catch (_: Exception) {}
         try { ns?.release() } catch (_: Exception) {}

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -96,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(36, 48, 36, 48)
+            setBackgroundColor(Color.rgb(9, 23, 34))
         }
 
         titleView = TextView(this).apply {
@@ -135,6 +138,7 @@ class MainActivity : AppCompatActivity() {
 
         onboarding.addView(label("Unirme a una red existente"))
         onboarding.addView(btn("Buscar cerca por Bluetooth") { startJoin() })
+        onboarding.addView(btn("Invitar a VIPLHIM por WhatsApp") { shareDownload() })
         onboarding.addView(btn("Escanear QR de invitación") {
             scan.launch(ScanOptions().setBeepEnabled(false).setPrompt("Escaneá el QR de invitación"))
         })
@@ -168,9 +172,10 @@ class MainActivity : AppCompatActivity() {
         }
         val talk = Button(this).apply {
             text = "MANTENER PARA HABLAR"
+            tag = "primary_ptt"
             textSize = 20f
-            minimumHeight = 260
-            setBackgroundColor(Color.rgb(21, 101, 192))
+            minimumHeight = dp(260)
+            setBackground(roundedSurface(Color.rgb(31, 110, 212), Color.rgb(115, 178, 255)))
             setTextColor(Color.WHITE)
         }
 
@@ -199,7 +204,8 @@ class MainActivity : AppCompatActivity() {
 
         main.addView(label("Seguridad y difusión"))
         main.addView(btn("Huella de seguridad y contactos") { securityDialog() })
-        main.addView(btn("Compartir app (APK)") { shareApk() })
+        main.addView(btn("Invitar al equipo por WhatsApp") { shareDownload() })
+        main.addView(btn("Compartir app instalada (APK)") { shareApk() })
         main.addView(btn("Activar botones de volumen (accesibilidad)") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
@@ -222,6 +228,7 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(main)
         root.addView(qrView)
+        styleTree(root)
         setContentView(ScrollView(this).apply { addView(root) })
 
         chanSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -263,7 +270,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val ack = s.lastAck?.let { " | OK: $it confirmó" } ?: ""
                 val warn = s.warning?.let { " | AVISO: $it" } ?: ""
-                status.text = "Vecinos: ${s.neighbors} | Retransmitidos: ${s.relayed}$ack$warn"
+                val mic = if (s.micError) " | Micrófono sin permiso o no disponible" else ""
+                status.text = "Vecinos: ${s.neighbors} | Retransmitidos: ${s.relayed}$ack$warn$mic"
                 logView.text = s.log.takeLast(8).joinToString(System.lineSeparator())
                 val p = s.peers()
                 if (p != shownPeers) {
@@ -279,14 +287,70 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun column() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(18, 10, 18, 10)
+        background = roundedSurface(Color.rgb(15, 34, 46), Color.rgb(32, 57, 68))
+    }
     private fun label(t: String) = TextView(this).apply {
         text = t
         textSize = 17f
+        setTextColor(Color.rgb(105, 201, 219))
         setTypeface(null, Typeface.BOLD)
         setPadding(0, 24, 0, 8)
     }
-    private fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; setOnClickListener { f() } }
+    private fun btn(t: String, f: () -> Unit) = Button(this).apply {
+        text = t
+        isAllCaps = false
+        setTextColor(Color.rgb(228, 241, 245))
+        background = roundedSurface(Color.rgb(23, 54, 68), Color.rgb(49, 88, 101))
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+        minimumHeight = dp(52)
+        setOnClickListener { f() }
+    }
+    private fun roundedSurface(fill: Int, stroke: Int): RippleDrawable {
+        val shape = GradientDrawable().apply {
+            this.shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(18).toFloat()
+            setColor(fill)
+            setStroke(dp(1), stroke)
+        }
+        return RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.argb(38, 255, 255, 255)),
+            shape,
+            null
+        )
+    }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun styleTree(view: View) {
+        when (view) {
+            is EditText -> {
+                view.setTextColor(Color.rgb(239, 247, 249))
+                view.setHintTextColor(Color.rgb(151, 174, 185))
+                view.setPadding(dp(16), dp(14), dp(16), dp(14))
+                view.background = roundedSurface(Color.rgb(17, 39, 52), Color.rgb(57, 91, 103))
+            }
+            is android.widget.CompoundButton -> {
+                view.setTextColor(Color.rgb(228, 239, 243))
+                view.buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(105, 201, 219))
+                if (view is Switch) {
+                    view.thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(105, 201, 219))
+                    view.trackTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 102, 105))
+                }
+            }
+            is Button -> {
+                view.isAllCaps = false
+                val prominent = view.tag == "primary_ptt"
+                view.setTextColor(if (prominent) Color.WHITE else Color.rgb(228, 241, 245))
+                view.background = if (prominent) roundedSurface(Color.rgb(31, 110, 212), Color.rgb(115, 178, 255))
+                    else roundedSurface(Color.rgb(23, 54, 68), Color.rgb(49, 88, 101))
+                view.setPadding(dp(16), dp(8), dp(16), dp(8))
+                view.minimumHeight = dp(52)
+            }
+            is TextView -> view.setTextColor(Color.rgb(228, 239, 243))
+        }
+        if (view is LinearLayout) for (i in 0 until view.childCount) styleTree(view.getChildAt(i))
+    }
     private fun adapterOf(items: List<String>) =
         ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
@@ -465,8 +529,9 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Agregar") { _, _ ->
                 val txt = box.text.toString().trim()
                 if (txt.isNotEmpty()) {
-                    orgs.addChecklistItem(txt)
-                    svc?.syncChecklistAdd(txt)
+                    val id = "ck_${java.util.UUID.randomUUID()}"
+                    orgs.addChecklistItem(txt, id)
+                    svc?.syncChecklistAdd(id, txt)
                     renderModules()
                 }
             }
@@ -628,7 +693,12 @@ class MainActivity : AppCompatActivity() {
         if (share) {
             val i = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "Te invito a ${inv.org.name} en VIPLHIM (red privada):\n$link")
+                .putExtra(
+                    Intent.EXTRA_TEXT,
+                    "Te invito al grupo ${inv.org.name} en VIPLHIM. " +
+                        "Hablá, mandá mensajes breves y alertas con el equipo cuando están cerca, sin datos móviles.\n\n" +
+                        "Descargá la app para Android y abrí esta invitación: $link"
+                )
             startActivity(Intent.createChooser(i, "Compartir invitación"))
         } else {
             qrView.setImageBitmap(qr(link))
@@ -749,6 +819,24 @@ class MainActivity : AppCompatActivity() {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(i, "Compartir VIPLHIM"))
+    }
+
+    private fun shareDownload() {
+        if (inviteBase.contains("TU-DOMINIO.com", ignoreCase = true)) {
+            AlertDialog.Builder(this)
+                .setTitle("Falta publicar el enlace de descarga")
+                .setMessage("Cuando publiques VIPLHIM, este botón compartirá la página de descarga. Por ahora podés compartir el APK instalado como archivo.")
+                .setPositiveButton("Compartir APK") { _, _ -> shareApk() }
+                .setNegativeButton("Ahora no", null)
+                .show()
+            return
+        }
+        val url = "${inviteBase.trimEnd('/')}/j/"
+        val message = "Cuando se cae la señal, seguís en contacto. VIPLHIM permite hablar y mandar mensajes breves entre teléfonos Android cercanos, sin datos móviles. Ideal para equipos, comercios, viajes y familia.\n\nDescargá y armá tu grupo: $url"
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, message)
+        startActivity(Intent.createChooser(send, "Invitar a VIPLHIM"))
     }
 
     private fun qr(text: String): Bitmap {

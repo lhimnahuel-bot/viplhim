@@ -55,7 +55,7 @@ class SecureStore(ctx: Context) {
         set(v) { p.edit().putBoolean("battery_saver", v).apply() }
 
     var shareGpsOnAlert: Boolean
-        get() = p.getBoolean("gps_alert", true)
+        get() = p.getBoolean("gps_alert", false)
         set(v) { p.edit().putBoolean("gps_alert", v).apply() }
 
     fun privateMap(): Map<Int, String> =
