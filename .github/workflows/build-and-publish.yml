@@ -60,6 +60,8 @@ jobs:
         run: |
           gradle -Pviplhim.buildNumber="$GITHUB_RUN_NUMBER" -Pviplhim.versionName="v4.0.$GITHUB_RUN_NUMBER" assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk web/viplhim.apk
+          sha256sum web/viplhim.apk > web/viplhim.apk.sha256
+          sed -i "s/REEMPLAZAR_CON_VERSION/v4.0.$GITHUB_RUN_NUMBER/" web/j/index.html
           SITE_BASE="${SITE_BASE%/}"
           sed -i "s#https://TU-DOMINIO.com#${SITE_BASE}#g" web/j/index.html
           sed -i "s/REEMPLAZAR_CON_SHA256_DE_TU_KEYSTORE/${{ steps.ks.outputs.sha256 }}/" web/.well-known/assetlinks.json
@@ -68,7 +70,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v4.0.${{ github.run_number }}
-          files: web/viplhim.apk
+          files: |
+            web/viplhim.apk
+            web/viplhim.apk.sha256
 
       - name: Preparar GitHub Pages
         uses: actions/configure-pages@v5

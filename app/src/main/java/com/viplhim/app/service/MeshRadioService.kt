@@ -68,9 +68,11 @@ class MeshRadioService : Service() {
         identity = Identity(this)
         log.addAll(store.loadChatLog())
         fieldAlert = FieldAlert(this) { origin, ch -> router?.sendAck(origin, ch) }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel("viplhim", "VIPLHIM", NotificationManager.IMPORTANCE_LOW)
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel("viplhim", "VIPLHIM", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
         instance = this
     }
 
@@ -181,9 +183,10 @@ class MeshRadioService : Service() {
 
         val id = identity.userId
         val transports = ArrayList<Transport>()
-        val wifiAware = WifiAwareTransport(this, id, crypto)
-        transports.add(wifiAware)
-        if (!wifiAware.isAvailable()) transports.add(NearbyTransport(this, id))
+        val wifiAware = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiAwareTransport(this, id, crypto)
+        } else null
+        if (wifiAware?.isAvailable() == true) transports.add(wifiAware) else transports.add(NearbyTransport(this, id))
         if (store.bleBackup) transports.add(BleTransport(this, id, store.batterySaver))
         OrgManager(store).org()?.channels?.forEach { c ->
             val url = c.server

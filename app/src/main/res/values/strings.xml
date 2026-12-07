@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">VIPLHIM</string>
-    <string name="volume_service_desc">Permite usar Volumen + para hablar (PTT) y Volumen - mantenido para enviar una alerta urgente sin desbloquear el teléfono.</string>
+    <string name="volume_service_desc">Solo intercepta Volumen + y Volumen - para PTT y alertas con la pantalla bloqueada. No lee el contenido de la pantalla ni procesa eventos de accesibilidad.</string>
 </resources>

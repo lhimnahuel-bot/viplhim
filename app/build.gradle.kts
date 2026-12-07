@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.viplhim.app"
-        minSdk = 26
+        minSdk = 23
         targetSdk = 34
         val buildNumber = providers.gradleProperty("viplhim.buildNumber").orNull?.toIntOrNull() ?: 0
         versionCode = 40 + buildNumber

@@ -39,6 +39,10 @@
     .note { max-width:680px;color:#90a4b5;font-size:.86rem; }
     .invite { display:none; margin:22px 0;padding:20px;border:1px solid #3d6b78;border-radius:16px;background:#132e38; }
     .invite h2 { margin:0 0 6px;font-size:1.2rem; }
+    .install-help { margin:0 0 28px;padding:22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#153348,var(--panel)); }
+    .install-help h2 { margin:8px 0; }
+    .install-help p,.install-help li { color:var(--muted); }
+    .install-help code { overflow-wrap:anywhere;color:var(--cyan); }
     .grid { display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:10px 0 54px; }
     .card { padding:20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(155deg,var(--panel2),var(--panel)); }
     .card .icon { font-size:1.4rem; }
@@ -80,6 +84,19 @@
             <button class="btn btn-alt" id="copyBtn" type="button">Copiar invitación</button>
           </div>
         </section>
+      </section>
+
+      <section class="install-help" aria-labelledby="installHelpTitle">
+        <div class="pill">Descarga oficial de LHIM</div>
+        <h2 id="installHelpTitle">Instalación transparente</h2>
+        <ol>
+          <li>Descargá el APK desde este botón y abrilo desde Descargas.</li>
+          <li>Android puede pedir autorización para instalar desde el navegador o Archivos. Permitila solo para esa app de origen; no hace falta desactivar Play Protect.</li>
+          <li>Si Android dice que el archivo está dañado o bloquea la app como dañina, no fuerces la instalación: guardá el mensaje y compartilo con LHIM para revisarlo.</li>
+        </ol>
+        <p>Compatible desde Android 6. La firma de publicación de VIPLHIM se mantiene entre actualizaciones para que Android reconozca las instalaciones y actualizaciones legítimas.</p>
+        <p>Versión: <code id="releaseVersion">REEMPLAZAR_CON_VERSION</code><br>Huella SHA‑256 del certificado: <code>ddd83da1a6e6d6efc2957276b4673ad350819046fec261d6e3046fc732fd7739</code></p>
+        <a href="../viplhim.apk.sha256">Ver el SHA‑256 del APK publicado</a>
       </section>
 
       <section class="grid" aria-label="Usos de VIPLHIM">

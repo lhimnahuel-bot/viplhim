@@ -2,6 +2,7 @@ package com.viplhim.app.alert
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.os.Build
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -125,12 +126,14 @@ class FieldAlert(
 
     private fun showScreen(name: String, verified: Boolean, urgent: Boolean, lat: Double?, lon: Double?) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CH, "Alertas", NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null)
-                enableVibration(false)
-            }
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CH, "Alertas", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+            )
+        }
         val i = Intent(ctx, AlertActivity::class.java)
             .putExtra("name", name)
             .putExtra("verified", verified)

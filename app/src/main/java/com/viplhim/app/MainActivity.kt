@@ -64,6 +64,8 @@ class MainActivity : AppCompatActivity() {
     private var channels: List<ChannelDef> = emptyList()
     private var shownPeers: List<Pair<Int, String>> = emptyList()
     private var lastModVer = -1L
+    private var permissionContinuation: (() -> Unit)? = null
+    private var pttPressed = false
 
     private lateinit var titleView: TextView
     private lateinit var status: TextView
@@ -85,8 +87,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textBox: EditText
     private lateinit var logView: TextView
 
-    private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (store.master != null && svc == null) reload()
+    private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val continuation = permissionContinuation
+        permissionContinuation = null
+        if (result.values.all { it }) {
+            continuation?.invoke()
+            if (continuation == null && store.master != null && svc == null) reload()
+        } else {
+            toast("No se concedieron todos los permisos necesarios. Podés continuar sin activar esa función.")
+        }
     }
 
     private val scan = registerForActivityResult(ScanContract()) { r ->
@@ -99,7 +108,6 @@ class MainActivity : AppCompatActivity() {
         store = SecureStore(this)
         orgs = OrgManager(store)
         identity = Identity(this)
-        requestPermissions()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -152,7 +160,12 @@ class MainActivity : AppCompatActivity() {
         onboarding.addView(btn("Buscar red VIPLHIM cercana") { startJoin() })
         onboarding.addView(btn("Invitar a VIPLHIM por WhatsApp") { shareDownload() })
         onboarding.addView(btn("Escanear QR de invitación") {
-            scan.launch(ScanOptions().setBeepEnabled(false).setPrompt("Escaneá el QR de invitación"))
+            withFeaturePermission(
+                listOf(Manifest.permission.CAMERA),
+                "La cámara se usa solo para leer el QR de una invitación."
+            ) {
+                scan.launch(ScanOptions().setBeepEnabled(false).setPrompt("Escaneá el QR de invitación"))
+            }
         })
         onboarding.addView(btn("Pegar enlace de invitación") { askLink() })
         root.addView(onboarding)
@@ -280,19 +293,52 @@ class MainActivity : AppCompatActivity() {
         blind.setOnCheckedChangeListener { _, on -> store.blind = on; reload() }
         saver.setOnCheckedChangeListener { _, on -> store.batterySaver = on; reload() }
         bleBackup.setOnCheckedChangeListener { _, on -> store.bleBackup = on; reload() }
-        gpsSwitch.setOnCheckedChangeListener { _, on -> store.shareGpsOnAlert = on }
+        gpsSwitch.setOnCheckedChangeListener { _, on ->
+            if (!on) {
+                store.shareGpsOnAlert = false
+            } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                store.shareGpsOnAlert = true
+            } else {
+                gpsSwitch.isChecked = false
+                withFeaturePermission(
+                    listOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                    "La ubicación solo se agrega a las alertas urgentes si activás esta opción."
+                ) {
+                    gpsSwitch.isChecked = true
+                    store.shareGpsOnAlert = true
+                }
+            }
+        }
 
         talk.setOnTouchListener { _, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> send(MeshRadioService.ACTION_PTT_DOWN)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> send(MeshRadioService.ACTION_PTT_UP)
+                MotionEvent.ACTION_DOWN -> {
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        pttPressed = true
+                        send(MeshRadioService.ACTION_PTT_DOWN)
+                    } else {
+                        pttPressed = false
+                        withFeaturePermission(
+                            listOf(Manifest.permission.RECORD_AUDIO),
+                            "El micrófono se activa al mantener PTT para transmitir tu voz."
+                        ) { toast("Permiso listo. Mantené PTT para hablar.") }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (pttPressed) send(MeshRadioService.ACTION_PTT_UP)
+                    pttPressed = false
+                }
             }
             true
         }
 
         handleIntent(intent)
         refresh()
-        if (store.master != null && svc == null) reload()
+        if (store.master != null && svc == null) withNetworkPermissions { reload() }
         ui.post(poll)
     }
 
@@ -647,33 +693,37 @@ class MainActivity : AppCompatActivity() {
             toast("Poné un nombre al grupo u organización")
             return
         }
-        saveName()
-        orgs.create(Templates.all[tplSpinner.selectedItemPosition].id, nm)
-        reload()
-        refresh()
+        withNetworkPermissions {
+            saveName()
+            orgs.create(Templates.all[tplSpinner.selectedItemPosition].id, nm)
+            reload()
+            refresh()
+        }
     }
 
     private fun startJoin() {
-        saveName()
-        joiner?.stop()
-        val j = InviteJoiner(
-            this,
-            identity.name,
-            onFound = { id, org ->
-                runOnUiThread {
-                    AlertDialog.Builder(this)
-                        .setTitle("¿Unirme a $org?")
-                        .setPositiveButton("Unirme") { _, _ -> joiner?.request(id) }
-                        .setNegativeButton("No", null)
-                        .show()
-                }
-            },
-            onDigits = { d -> runOnUiThread { toast("Código $d. Tiene que ser el mismo que ve el anfitrión") } },
-            onInvite = { bytes -> runOnUiThread { applyInvite(String(bytes, Charsets.UTF_8)) } }
-        )
-        joiner = j
-        j.start()
-        toast("Buscando organizaciones cerca...")
+        withNetworkPermissions {
+            saveName()
+            joiner?.stop()
+            val j = InviteJoiner(
+                this,
+                identity.name,
+                onFound = { id, org ->
+                    runOnUiThread {
+                        AlertDialog.Builder(this)
+                            .setTitle("¿Unirme a $org?")
+                            .setPositiveButton("Unirme") { _, _ -> joiner?.request(id) }
+                            .setNegativeButton("No", null)
+                            .show()
+                    }
+                },
+                onDigits = { d -> runOnUiThread { toast("Código $d. Tiene que ser el mismo que ve el anfitrión") } },
+                onInvite = { bytes -> runOnUiThread { applyInvite(String(bytes, Charsets.UTF_8)) } }
+            )
+            joiner = j
+            j.start()
+            toast("Buscando organizaciones cerca...")
+        }
     }
 
     private fun askLink() {
@@ -706,16 +756,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyInvite(text: String) {
-        val inv = InviteCodec.decode(text)
-        if (inv == null || !orgs.join(inv)) {
-            toast("Invitación inválida o vencida")
-            return
+        withNetworkPermissions {
+            val inv = InviteCodec.decode(text)
+            if (inv == null || !orgs.join(inv)) {
+                toast("Invitación inválida o vencida")
+                return@withNetworkPermissions
+            }
+            joiner?.stop()
+            joiner = null
+            reload()
+            refresh()
+            toast("Unido a ${inv.org.name} como ${inv.role}")
         }
-        joiner?.stop()
-        joiner = null
-        reload()
-        refresh()
-        toast("Unido a ${inv.org.name} como ${inv.role}")
     }
 
     // ---- Administración ----
@@ -867,7 +919,7 @@ class MainActivity : AppCompatActivity() {
     private fun lockScreenPttDialog() {
         AlertDialog.Builder(this)
             .setTitle("PTT con pantalla bloqueada")
-            .setMessage("Activá el servicio de teclas VIPLHIM en Accesibilidad. Después mantené Volumen + para hablar y soltalo para terminar. El servicio de red debe seguir activo; el comportamiento con pantalla apagada depende del fabricante del teléfono. Probalo antes de usarlo en un turno real.")
+            .setMessage("Si querés usar las teclas físicas, Android te pedirá activar el servicio de teclas VIPLHIM. Solo intercepta Volumen + y Volumen -; no lee la pantalla ni el contenido de otras apps. Después mantené Volumen + para hablar. También podés usar el botón PTT sin activar Accesibilidad.")
             .setPositiveButton("Abrir Accesibilidad") { _, _ ->
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
@@ -914,13 +966,8 @@ class MainActivity : AppCompatActivity() {
         return bmp
     }
 
-    private fun requestPermissions() {
-        val p = mutableListOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.CAMERA
-        )
+    private fun withNetworkPermissions(action: () -> Unit) {
+        val p = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 31) {
             p += listOf(
                 Manifest.permission.BLUETOOTH_SCAN,
@@ -929,12 +976,35 @@ class MainActivity : AppCompatActivity() {
             )
         }
         if (Build.VERSION.SDK_INT >= 33) {
-            p += listOf(
-                Manifest.permission.NEARBY_WIFI_DEVICES,
-                Manifest.permission.POST_NOTIFICATIONS
-            )
+            p += Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            p += Manifest.permission.ACCESS_FINE_LOCATION
         }
-        perms.launch(p.toTypedArray())
+        val nearbyReason = if (Build.VERSION.SDK_INT < 33) {
+            "En esta versión de Android, el sistema exige ubicación para descubrir dispositivos Wi‑Fi/Bluetooth cercanos. VIPLHIM no usa el GPS para descubrirlos."
+        } else {
+            "VIPLHIM necesita encontrar dispositivos Wi‑Fi/Bluetooth cercanos para conectar el grupo. Este permiso no comparte tu ubicación."
+        }
+        withFeaturePermission(p, nearbyReason, action)
+    }
+
+    private fun withFeaturePermission(permissions: List<String>, explanation: String, action: () -> Unit) {
+        val missing = permissions.distinct().filter {
+            ContextCompat.checkSelfPermission(this, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            action()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Permiso para esta función")
+            .setMessage(explanation)
+            .setPositiveButton("Continuar") { _, _ ->
+                permissionContinuation = action
+                perms.launch(missing.toTypedArray())
+            }
+            .setNegativeButton("Ahora no", null)
+            .show()
     }
 
     override fun onDestroy() {
@@ -1014,3 +1084,4 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
