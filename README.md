@@ -1,6 +1,6 @@
 # VIPLHIM
 
-VIPLHIM es una app Android de voz tipo pulsar-para-hablar, mensajes breves y alertas para grupos privados. Entre teléfonos cercanos puede comunicarse por Bluetooth y conexiones cercanas sin depender de datos móviles. Un relé propio con TLS permite conectar sitios lejanos usando internet.
+VIPLHIM es una app Android de voz tipo pulsar-para-hablar, mensajes breves y alertas para grupos privados. Entre teléfonos compatibles prioriza Wi‑Fi Aware para conectar equipos directamente y retransmitir paquetes cifrados sin internet. Nearby queda como compatibilidad; Bluetooth LE se puede activar como respaldo opcional. Un relé propio con TLS permite conectar sitios lejanos usando internet.
 
 ## Mensaje breve para WhatsApp
 
@@ -11,6 +11,12 @@ La página `web/j/` incluye la descarga, el botón de WhatsApp y una imagen de v
 ## Usar VIPLHIM en Windows
 
 Desde Windows, abrí `web/pc/` en Microsoft Edge o Chrome. Una vez publicado, se podrá instalar como aplicación web (PWA). Permite mensajes breves cifrados a través de una centralita WSS configurada en el canal; la invitación se procesa en el navegador y la clave no se guarda. Usá HTTPS y compartí la invitación solo con integrantes autorizados. No ofrece voz PTT ni Bluetooth desde el navegador; esas funciones requieren la app Android.
+
+## Verificación de integración
+
+`web/simulator/ejecutar-verificacion.bat` inicia una comprobación local del relé real con 4 salas y 40 clientes WebSocket virtuales (10 por sala), valida cifrado, aislamiento, repetición, paquetes duplicados/manipulados y el límite de conexiones; luego abre el informe en `web/simulator/index.html`. También puede ejecutarse desde la raíz con `node server/simulate-real.js`. Usa claves aleatorias temporales y enlaza el relé a `127.0.0.1`.
+
+Esta prueba valida el software de relay y el formato de paquetes, no las radios ni dispositivos Android/Windows reales. La app incluye Wi‑Fi Aware directo y repetición de paquetes, pero el alcance físico y la compatibilidad se deben comprobar con teléfonos que admitan Wi‑Fi Aware.
 
 ## Compilar
 
@@ -57,4 +63,4 @@ El panel del operador muestra enlaces disponibles/activos por transporte y permi
 
 ## Permisos y alcance
 
-La voz requiere micrófono; la red cercana requiere permisos de Bluetooth. La ubicación es opcional y solo se agrega a una alerta urgente si la habilitás y hay una posición reciente. El alcance de la red directa depende de los dispositivos y el entorno. Para sitios lejanos hace falta configurar un relé con internet. Probá la app en los teléfonos del equipo antes de depender de ella en una emergencia.
+La voz requiere micrófono; Wi‑Fi Aware requiere Wi‑Fi activo y soporte del equipo. La app también necesita permisos de dispositivos cercanos. Bluetooth LE solo se activa si elegís el respaldo opcional. La ubicación es opcional y solo se agrega a una alerta urgente si la habilitás y hay una posición reciente. El alcance de la red directa depende de los dispositivos y el entorno. Para sitios lejanos hace falta configurar un relé con internet. Probá la app en los teléfonos del equipo antes de depender de ella en una emergencia.

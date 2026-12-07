@@ -149,7 +149,7 @@ class MainActivity : AppCompatActivity() {
         onboarding.addView(btn("Crear ahora (1 toque)") { createOrg() })
 
         onboarding.addView(label("Unirme a una red existente"))
-        onboarding.addView(btn("Buscar cerca por Bluetooth") { startJoin() })
+        onboarding.addView(btn("Buscar red VIPLHIM cercana") { startJoin() })
         onboarding.addView(btn("Invitar a VIPLHIM por WhatsApp") { shareDownload() })
         onboarding.addView(btn("Escanear QR de invitación") {
             scan.launch(ScanOptions().setBeepEnabled(false).setPrompt("Escaneá el QR de invitación"))
@@ -193,8 +193,12 @@ class MainActivity : AppCompatActivity() {
             isChecked = store.blind
         }
         val saver = Switch(this).apply {
-            text = "Modo ahorro de batería (BLE)"
+            text = "Ahorro de batería para Bluetooth LE"
             isChecked = store.batterySaver
+        }
+        val bleBackup = Switch(this).apply {
+            text = "Bluetooth LE como respaldo opcional"
+            isChecked = store.bleBackup
         }
         val gpsSwitch = Switch(this).apply {
             text = "Incluir ubicación GPS en alerta urgente"
@@ -239,6 +243,7 @@ class MainActivity : AppCompatActivity() {
         main.addView(btn("Compartir app instalada (APK)") { shareApk() })
         main.addView(btn("PTT con pantalla bloqueada: configurar") { lockScreenPttDialog() })
         main.addView(gpsSwitch)
+        main.addView(bleBackup)
         main.addView(saver)
         main.addView(blind)
 
@@ -274,6 +279,7 @@ class MainActivity : AppCompatActivity() {
         vox.setOnCheckedChangeListener { _, on -> svc?.setVox(on) }
         blind.setOnCheckedChangeListener { _, on -> store.blind = on; reload() }
         saver.setOnCheckedChangeListener { _, on -> store.batterySaver = on; reload() }
+        bleBackup.setOnCheckedChangeListener { _, on -> store.bleBackup = on; reload() }
         gpsSwitch.setOnCheckedChangeListener { _, on -> store.shareGpsOnAlert = on }
 
         talk.setOnTouchListener { _, e ->
@@ -439,11 +445,11 @@ class MainActivity : AppCompatActivity() {
             "5. Conexiones y alcance"
         )
         val contents = arrayOf(
-            "Los mensajes salen cifrados desde el teléfono. Cerca, VIPLHIM usa Nearby (que combina Wi‑Fi/Bluetooth según el equipo) y BLE; los nodos retransmiten el paquete cifrado. Una centralita WSS propia puede unir sedes o equipos dentro de una Wi‑Fi privada. Conectar lugares lejanos requiere internet en ambos extremos; el relé solo transporta paquetes cifrados.",
+            "Los mensajes se cifran en el teléfono. En móviles compatibles, Wi‑Fi Aware conecta directamente los equipos y cada teléfono puede retransmitir paquetes cifrados; Nearby queda como compatibilidad. Bluetooth LE se puede activar como respaldo opcional. Una centralita WSS puede unir sedes usando internet, sin leer el contenido.",
             "Para hablar sin abrir la app: tocá 'PTT con pantalla bloqueada: configurar', activá el servicio de teclas de VIPLHIM en Accesibilidad y mantené Volumen +. Al soltar, termina la transmisión. Requiere que el servicio de VIPLHIM siga activo; algunos fabricantes limitan teclas con la pantalla apagada. Probalo primero con el teléfono bloqueado.",
             "Elegí un modo (Empresa, Restaurante, Hotel, etc.) al crear el grupo. El administrador genera invitaciones por puesto: cada rol recibe solo sus canales y botones rápidos. El tablero de tareas se sincroniza. Restaurante ya incluye avisos para cocina, salón, barra, delivery y una lista de apertura/cierre.",
             "Cada grupo genera una clave aleatoria de 256 bits y los mensajes usan AES‑GCM. El enlace o QR contiene la clave: compartilo solo con el equipo. Cualquiera que tenga ese enlace puede entrar antes de que venza. El administrador puede renovar todas las claves para cortar el acceso de invitaciones anteriores; después debe invitar otra vez al personal.",
-            "Sin internet, los teléfonos deben estar cerca y tener radios compatibles/permisos activos. Nearby puede elegir Wi‑Fi o Bluetooth y VIPLHIM añade BLE de bajo consumo. Para conectar sedes lejanas hace falta internet y un relé propio. Un teléfono común no transmite por radio FM/LoRa como un handy; para eso se necesita hardware externo. VIPLHIM no puede leer ni descifrar mensajes de WhatsApp."
+            "Wi‑Fi Aware requiere teléfonos compatibles y Wi‑Fi activo; los equipos cercanos forman enlaces cifrados y cada nodo puede repetir mensajes con control anti‑duplicados. Si el dispositivo no lo admite, Nearby queda como compatibilidad y Bluetooth LE solo se usa si activás su respaldo. Para sedes lejanas hace falta internet y un relé. VIPLHIM no puede leer mensajes de WhatsApp."
         )
         AlertDialog.Builder(this)
             .setTitle("Manual sencillo de VIPLHIM")

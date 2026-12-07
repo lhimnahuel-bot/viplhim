@@ -41,6 +41,8 @@ class MeshCrypto {
     }
 
     private var kNet: SecretKeySpec? = null
+    private var wifiTag: ByteArray? = null
+    private var wifiPassphrase: String? = null
     private val material = ConcurrentHashMap<Int, ByteArray>()
     private val audioKeys = ConcurrentHashMap<Int, SecretKeySpec>()
 
@@ -50,6 +52,8 @@ class MeshCrypto {
     /** El canal 1 (General) sale de la clave de red. Los demás exigen su propio secreto. */
     fun install(master: ByteArray, blindRepeater: Boolean, secrets: Map<Int, ByteArray>) {
         kNet = SecretKeySpec(hkdf(master, "viplhim-net"), "HmacSHA256")
+        wifiTag = hkdf(master, "viplhim-room-${GENERAL}").copyOf(8)
+        wifiPassphrase = hex(hkdf(master, "viplhim-wifi-aware")).take(63)
         material.clear()
         audioKeys.clear()
         if (blindRepeater) return
@@ -67,6 +71,12 @@ class MeshCrypto {
 
     fun serverKey(channel: Int): ByteArray? =
         material[channel]?.let { hkdf(it, "viplhim-srv-$channel") }
+
+    /** Identificador de descubrimiento no secreto; nunca expone la clave del grupo. */
+    fun wifiAwareTag(): ByteArray? = wifiTag?.copyOf()
+
+    /** PSK derivada para cifrar el enlace Wi-Fi Aware, independiente de la clave de mensajes. */
+    fun wifiAwarePassphrase(): String? = wifiPassphrase
 
     private fun hkdf(ikm: ByteArray, info: String): ByteArray {
         val mac = Mac.getInstance("HmacSHA256")

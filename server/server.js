@@ -7,6 +7,7 @@ const path = require('path');
 
 const ROOMS = JSON.parse(process.env.ROOMS || '{}');
 const PORT = parseInt(process.env.PORT || '8080', 10);
+const HOST = process.env.HOST || '0.0.0.0';
 const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'web');
 const APK_PATH = process.env.APK_PATH || path.join(WEB_DIR, 'viplhim.apk');
 const MAX_FRAME = 4096;
@@ -206,8 +207,8 @@ server.on('upgrade', (req, socket) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, () => {
-    console.log(`VIPLHIM relay & web escuchando en puerto ${PORT}`);
+  server.listen(PORT, HOST, () => {
+    console.log(`VIPLHIM relay & web escuchando en ${HOST}:${PORT}`);
   });
 }
 

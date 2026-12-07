@@ -22,6 +22,7 @@ import com.viplhim.app.mesh.MeshRouter
 import com.viplhim.app.mesh.NearbyTransport
 import com.viplhim.app.mesh.ServerTransport
 import com.viplhim.app.mesh.Transport
+import com.viplhim.app.mesh.WifiAwareTransport
 import com.viplhim.app.org.OrgManager
 import com.viplhim.app.security.Identity
 import com.viplhim.app.security.MeshCrypto
@@ -180,8 +181,10 @@ class MeshRadioService : Service() {
 
         val id = identity.userId
         val transports = ArrayList<Transport>()
-        transports.add(NearbyTransport(this, id))
-        transports.add(BleTransport(this, id, store.batterySaver))
+        val wifiAware = WifiAwareTransport(this, id, crypto)
+        transports.add(wifiAware)
+        if (!wifiAware.isAvailable()) transports.add(NearbyTransport(this, id))
+        if (store.bleBackup) transports.add(BleTransport(this, id, store.batterySaver))
         OrgManager(store).org()?.channels?.forEach { c ->
             val url = c.server
             val room = crypto.roomId(c.n)

@@ -54,6 +54,10 @@ class SecureStore(ctx: Context) {
         get() = p.getBoolean("battery_saver", false)
         set(v) { p.edit().putBoolean("battery_saver", v).apply() }
 
+    var bleBackup: Boolean
+        get() = p.getBoolean("ble_backup", false)
+        set(v) { p.edit().putBoolean("ble_backup", v).apply() }
+
     var shareGpsOnAlert: Boolean
         get() = p.getBoolean("gps_alert", false)
         set(v) { p.edit().putBoolean("gps_alert", v).apply() }
