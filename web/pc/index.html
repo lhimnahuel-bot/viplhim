@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071a2a">
+  <meta name="description" content="Mensajería cifrada de VIPLHIM para Windows, conectada a tu centralita privada.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>VIPLHIM para Windows</title>
+  <style>
+    :root{color-scheme:dark;--bg:#071a2a;--panel:#102838;--line:#2c4a5d;--text:#f3f7fa;--muted:#bfd0d8;--cyan:#69c9db;--blue:#1f6ed4;--green:#37c992}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0,#123952 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+    main{width:min(100% - 32px,820px);margin:0 auto;padding:24px 0 56px}header{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.08em}
+    .mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:grid;place-items:center;color:#071a2a;font-size:20px}
+    h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.05;margin:40px 0 12px;letter-spacing:-.04em}.lead,.muted{color:var(--muted)}
+    .panel{margin-top:24px;padding:22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#153348,var(--panel))}
+    label{display:block;margin:12px 0 7px;font-weight:700}input,textarea,select{width:100%;border:1px solid #496775;border-radius:11px;padding:13px;background:#091e2c;color:var(--text);font:inherit}
+    textarea{min-height:90px;resize:vertical}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+    button{min-height:50px;border:0;border-radius:11px;padding:12px 17px;background:var(--blue);color:white;font:700 1rem system-ui;cursor:pointer}
+    button.secondary{background:#1a3b45;color:var(--text);border:1px solid #496775}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+    #status{font-weight:700;color:var(--cyan)}#messages{height:min(42vh,420px);overflow:auto;padding:14px 0;display:flex;flex-direction:column;gap:9px}
+    .message{padding:10px 13px;border-radius:12px;background:#091e2c;border:1px solid #294553;overflow-wrap:anywhere}.message b{color:var(--cyan)}
+    .security{border-left:3px solid var(--cyan);padding:12px 15px;background:#091e2c;color:var(--muted);font-size:.91rem}
+    .hidden{display:none!important}footer{margin-top:28px;color:#9bb0ba;font-size:.88rem}
+    @media(max-width:600px){main{padding-top:18px}.panel{padding:16px}.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><div class="mark" aria-hidden="true">V</div><span>VIPLHIM · WINDOWS</span></header>
+    <h1>Tu equipo, también desde la PC.</h1>
+    <p class="lead">Mensajes de texto cifrados entre Windows y tus teléfonos a través de la centralita privada del grupo.</p>
+    <section class="panel" aria-labelledby="connectTitle">
+      <h2 id="connectTitle">Conectar con invitación</h2>
+      <p class="security">La invitación contiene la clave de acceso. Esta página la procesa en tu navegador y no la guarda; compartila solo con el equipo. Para Windows se necesita una centralita WSS configurada en el canal.</p>
+      <label for="invite">Enlace o código de invitación</label>
+      <textarea id="invite" autocomplete="off" spellcheck="false" placeholder="Pegá el enlace privado del grupo"></textarea>
+      <div class="row"><button id="loadInvite">Cargar invitación</button><button id="install" class="secondary hidden">Instalar en Windows</button></div>
+      <p id="groupInfo" class="muted"></p>
+      <label for="displayName">Tu nombre</label>
+      <input id="displayName" maxlength="16" autocomplete="nickname" placeholder="Nombre o apodo">
+      <label for="channel">Canal</label>
+      <select id="channel" disabled><option>Primero cargá una invitación</option></select>
+      <div class="row" style="margin-top:14px"><button id="connect" disabled>Conectar</button><button id="disconnect" class="secondary" disabled>Desconectar</button></div>
+      <p id="status" role="status" aria-live="polite">Sin conexión</p>
+    </section>
+    <section class="panel" aria-labelledby="chatTitle">
+      <h2 id="chatTitle">Mensajes cifrados</h2>
+      <div id="messages" role="log" aria-live="polite" aria-label="Mensajes del canal"></div>
+      <label for="message">Mensaje breve</label>
+      <div class="row"><input id="message" maxlength="160" disabled placeholder="Escribí un mensaje"><button id="send" disabled>Enviar</button></div>
+    </section>
+    <footer>La voz PTT y Bluetooth siguen en Android. En Windows, la conexión usa TLS/WSS y los mensajes mantienen el cifrado de extremo a extremo VIPLHIM. En Microsoft Edge, podés instalar esta página como aplicación desde el icono de instalación o el menú de aplicaciones.</footer>
+  </main>
+  <script src="client.js" defer></script>
+</body>
+</html>

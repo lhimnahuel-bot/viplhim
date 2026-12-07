@@ -4,7 +4,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -71,6 +73,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var main: LinearLayout
     private lateinit var modulesBox: LinearLayout
     private lateinit var adminBox: LinearLayout
+    private lateinit var adminDashboard: LinearLayout
+    private lateinit var routeGraph: CellGraphView
+    private lateinit var routeSummary: TextView
+    private lateinit var tplSummary: TextView
     private lateinit var orgBox: EditText
     private lateinit var tplSpinner: Spinner
     private lateinit var chanSpinner: Spinner
@@ -128,12 +134,18 @@ class MainActivity : AppCompatActivity() {
 
         // ---- Sin organización ----
         onboarding = column()
-        orgBox = EditText(this).apply { hint = "Nombre del grupo, PyME u hogar" }
+        orgBox = EditText(this).apply { hint = "Nombre del equipo, empresa o local" }
         tplSpinner = Spinner(this).apply { adapter = adapterOf(Templates.all.map { it.title }) }
+        tplSummary = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, dp(8), 0, dp(12))
+            text = Templates.all.firstOrNull()?.description.orEmpty()
+        }
 
-        onboarding.addView(label("Crear grupo privado o red"))
+        onboarding.addView(label("Elegí el modo de trabajo"))
         onboarding.addView(orgBox)
         onboarding.addView(tplSpinner)
+        onboarding.addView(tplSummary)
         onboarding.addView(btn("Crear ahora (1 toque)") { createOrg() })
 
         onboarding.addView(label("Unirme a una red existente"))
@@ -156,6 +168,24 @@ class MainActivity : AppCompatActivity() {
             setPadding(16, 16, 16, 16)
         }
         modulesBox = column()
+        adminDashboard = column()
+        adminDashboard.addView(label("Panel de operador · estado de la célula"))
+        routeGraph = CellGraphView(this)
+        adminDashboard.addView(routeGraph, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
+        ))
+        routeSummary = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, dp(8), 0, dp(12))
+            text = "Esperando estado de la red…"
+        }
+        adminDashboard.addView(routeSummary)
+        adminDashboard.addView(label("Invitación para el puesto seleccionado"))
+        adminDashboard.addView(roleSpinner)
+        adminDashboard.addView(btn("Invitar por WhatsApp") { showInvite(true) })
+        adminDashboard.addView(btn("Mostrar QR de invitación") { showInvite(false) })
+        adminDashboard.addView(btn("Huellas e identidades conocidas") { securityDialog() })
+        adminDashboard.addView(btn("Revocar accesos: renovar todas las claves") { rotateAllKeysDialog() })
 
         val vox = Switch(this).apply { text = "Manos libres (VOX)" }
         val blind = Switch(this).apply {
@@ -184,6 +214,7 @@ class MainActivity : AppCompatActivity() {
         main.addView(chanSpinner)
         main.addView(vox)
         main.addView(talk)
+        main.addView(adminDashboard)
 
         main.addView(modulesBox)
         main.addView(btn("Editar módulos (PyME / Empresa / Hogar)") { moduleEditorDialog() })
@@ -206,23 +237,18 @@ class MainActivity : AppCompatActivity() {
         main.addView(btn("Huella de seguridad y contactos") { securityDialog() })
         main.addView(btn("Invitar al equipo por WhatsApp") { shareDownload() })
         main.addView(btn("Compartir app instalada (APK)") { shareApk() })
-        main.addView(btn("Activar botones de volumen (accesibilidad)") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
+        main.addView(btn("PTT con pantalla bloqueada: configurar") { lockScreenPttDialog() })
         main.addView(gpsSwitch)
         main.addView(saver)
         main.addView(blind)
 
         adminBox = column()
         adminBox.addView(label("Administración"))
-        adminBox.addView(roleSpinner)
-        adminBox.addView(btn("Compartir enlace de invitación (WhatsApp)") { showInvite(true) })
-        adminBox.addView(btn("Mostrar QR de invitación") { showInvite(false) })
         adminBox.addView(btn("Puerta abierta 10 min (aprobar a mano)") { toggleDoor(null) })
         adminBox.addView(btn("Puerta abierta 10 min (rol automático)") { pickAutoRole() })
         adminBox.addView(btn("+ Agregar canal personalizado") { addChannelDialog() })
         adminBox.addView(btn("+ Crear rol personalizado") { addRoleDialog() })
-        adminBox.addView(btn("Servidor de este canal") { serverDialog() })
+        adminBox.addView(btn("Centralita propia (opcional) · configurar canal") { serverDialog() })
         adminBox.addView(btn("Renovar clave de este canal") { rotateChannel() })
         main.addView(adminBox)
 
@@ -234,6 +260,13 @@ class MainActivity : AppCompatActivity() {
         chanSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 channels.getOrNull(pos)?.let { svc?.setChannel(it.n) }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+
+        tplSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                tplSummary.text = Templates.all.getOrNull(pos)?.description.orEmpty()
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
@@ -267,11 +300,17 @@ class MainActivity : AppCompatActivity() {
             val s = svc
             if (s == null) {
                 status.text = if (store.master == null) "Sin grupo activo" else "Red detenida (tocá para iniciar)"
+                routeGraph.setRoutes(emptyList())
+                routeSummary.text = "Sin enlaces activos"
             } else {
                 val ack = s.lastAck?.let { " | OK: $it confirmó" } ?: ""
                 val warn = s.warning?.let { " | AVISO: $it" } ?: ""
                 val mic = if (s.micError) " | Micrófono sin permiso o no disponible" else ""
                 status.text = "Vecinos: ${s.neighbors} | Retransmitidos: ${s.relayed}$ack$warn$mic"
+                val routes = s.transportLinks()
+                routeGraph.setRoutes(routes.filter { it.second > 0 })
+                routeSummary.text = if (routes.isEmpty()) "Sin transportes disponibles" else
+                    routes.joinToString("\n") { (name, count) -> "$name · $count enlace(s)" }
                 logView.text = s.log.takeLast(8).joinToString(System.lineSeparator())
                 val p = s.peers()
                 if (p != shownPeers) {
@@ -376,10 +415,11 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         val o = orgs.org()
         val linked = store.master != null && o != null
-        titleView.text = if (linked) "VIPLHIM — ${o!!.name}" else "VIPLHIM"
+        titleView.text = if (linked) "${Templates.get(o!!.template).title} — ${o.name}" else "VIPLHIM"
         onboarding.visibility = if (linked) View.GONE else View.VISIBLE
         main.visibility = if (linked) View.VISIBLE else View.GONE
         adminBox.visibility = if (store.admin) View.VISIBLE else View.GONE
+        adminDashboard.visibility = if (store.admin) View.VISIBLE else View.GONE
         if (o == null) return
         channels = o.channels.sortedBy { it.n }
         chanSpinner.adapter = adapterOf(channels.map { "${it.n}. ${it.name}" })
@@ -393,30 +433,17 @@ class MainActivity : AppCompatActivity() {
     private fun manualDialog() {
         val sections = arrayOf(
             "1. ¿Cómo funciona sin internet?",
-            "2. Modos de voz, alertas y repetidor",
-            "3. Módulos y roles a medida",
-            "4. Ideas para PyMEs, hogar y campo"
+            "2. PTT con pantalla bloqueada",
+            "3. Modos, roles y tareas de equipo",
+            "4. Privacidad, invitaciones y claves",
+            "5. Conexiones y alcance"
         )
         val contents = arrayOf(
-            "VIPLHIM conecta teléfonos cercanos por Bluetooth y Wi-Fi Direct formando una cadena (malla).\n\n" +
-                "• Cada celular repite los mensajes cifrados para llegar más lejos, sin gastar datos ni depender de señal celular.\n" +
-                "• Si querés unir dos lugares lejanos (ej. sucursal y depósito), podés conectar un canal a tu propio servidor relé.\n" +
-                "• Todas las voces, textos y alertas viajan cifrados de punta a punta.",
-            "• MANTENER PARA HABLAR (PTT): funciona como un handie/walkie-talkie.\n" +
-                "• Manos libres (VOX): transmite automáticamente cuando hablás.\n" +
-                "• Botones de volumen: activando Accesibilidad, Volumen + habla y Volumen - mantenido envía Alerta Urgente.\n" +
-                "• Modo Campo / Urgente: hace sonar sirena, parpadear la linterna, leer el nombre en voz alta y enviar tu GPS (sin internet).\n" +
-                "• Repetidor ciego: dejá un teléfono viejo enchufado ampliando la cobertura sin poder escuchar ningún canal.",
-            "Desde 'Editar módulos' podés adaptar la app en segundos sin programar:\n\n" +
-                "• Botones rápidos: creá botones de 1 toque para avisos frecuentes (con o sin alerta urgente).\n" +
-                "• Tareas / Turno compartido: lista interactiva que se tilda y sincroniza entre todos los miembros.\n" +
-                "• Canales y roles propios: el administrador crea canales privados y decide qué canales ve cada rol al invitar por enlace o QR.\n" +
-                "• Mis grupos: podés estar en varios grupos (ej. Familia y Comercio) y cambiar con 1 toque.",
-            "Inspirate para armar tus propios botones y canales:\n\n" +
-                "• PyME / Comercio / Gastronomía: 'Pedido listo', 'Falta stock', 'Asistencia en caja', 'Delivery saliendo', checklist de apertura y cierre.\n" +
-                "• Hogar / Familia: 'Llegué bien', 'Ya salgo', 'Necesito ayuda' (con GPS), lista de compras o medicación.\n" +
-                "• Campo / Fábrica / Obra: 'Parada de máquina', 'Auxilio mecánico', 'Portón abierto', aviso de fin de turno.\n" +
-                "• Barrio / Viajes / Eventos: 'Alerta vecinal', 'Parada en ruta', coordinación de caravana."
+            "Los mensajes salen cifrados desde el teléfono. Cerca, VIPLHIM usa Nearby (que combina Wi‑Fi/Bluetooth según el equipo) y BLE; los nodos retransmiten el paquete cifrado. Una centralita WSS propia puede unir sedes o equipos dentro de una Wi‑Fi privada. Conectar lugares lejanos requiere internet en ambos extremos; el relé solo transporta paquetes cifrados.",
+            "Para hablar sin abrir la app: tocá 'PTT con pantalla bloqueada: configurar', activá el servicio de teclas de VIPLHIM en Accesibilidad y mantené Volumen +. Al soltar, termina la transmisión. Requiere que el servicio de VIPLHIM siga activo; algunos fabricantes limitan teclas con la pantalla apagada. Probalo primero con el teléfono bloqueado.",
+            "Elegí un modo (Empresa, Restaurante, Hotel, etc.) al crear el grupo. El administrador genera invitaciones por puesto: cada rol recibe solo sus canales y botones rápidos. El tablero de tareas se sincroniza. Restaurante ya incluye avisos para cocina, salón, barra, delivery y una lista de apertura/cierre.",
+            "Cada grupo genera una clave aleatoria de 256 bits y los mensajes usan AES‑GCM. El enlace o QR contiene la clave: compartilo solo con el equipo. Cualquiera que tenga ese enlace puede entrar antes de que venza. El administrador puede renovar todas las claves para cortar el acceso de invitaciones anteriores; después debe invitar otra vez al personal.",
+            "Sin internet, los teléfonos deben estar cerca y tener radios compatibles/permisos activos. Nearby puede elegir Wi‑Fi o Bluetooth y VIPLHIM añade BLE de bajo consumo. Para conectar sedes lejanas hace falta internet y un relé propio. Un teléfono común no transmite por radio FM/LoRa como un handy; para eso se necesita hardware externo. VIPLHIM no puede leer ni descifrar mensajes de WhatsApp."
         )
         AlertDialog.Builder(this)
             .setTitle("Manual sencillo de VIPLHIM")
@@ -766,7 +793,7 @@ class MainActivity : AppCompatActivity() {
     private fun serverDialog() {
         val ch = channels.getOrNull(chanSpinner.selectedItemPosition) ?: return
         val box = EditText(this).apply {
-            hint = "wss://tu-servidor:puerto (vacío = sin servidor)"
+            hint = "wss://central.tuempresa.com"
             setText(ch.server ?: "")
         }
         val cfg = orgs.serverConfig(ch.n)
@@ -774,13 +801,18 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 16, 32, 0)
         }
+        lay.addView(TextView(this).apply {
+            text = "Conecta este canal con tu equipo central propio por Wi‑Fi privado o internet. La centralita debe ejecutar el relé VIPLHIM y ofrecer TLS válido (wss://). No crea la red Wi‑Fi ni reemplaza el hardware. Vacío = solo conexiones cercanas."
+            textSize = 14f
+            setPadding(0, 0, 0, dp(12))
+        })
         lay.addView(box)
         lay.addView(TextView(this).apply {
             setTextIsSelectable(true)
-            text = if (cfg != null) "Datos para el servidor:\nROOM=${cfg.first}\nKEY=${cfg.second}" else ""
+            text = if (cfg != null) "Copiá estos datos en la centralita (ROOMS):\nROOM=${cfg.first}\nKEY=${cfg.second}\n\nEl relé solo reenvía paquetes cifrados." else ""
         })
         AlertDialog.Builder(this)
-            .setTitle("Servidor del canal ${ch.name}")
+            .setTitle("Centralita privada · ${ch.name}")
             .setView(lay)
             .setPositiveButton("Guardar") { _, _ ->
                 orgs.setServer(ch.n, box.text.toString().trim())
@@ -806,6 +838,34 @@ class MainActivity : AppCompatActivity() {
                 toast("Listo. Volvé a invitar a quienes deban seguir.")
             }
             .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun rotateAllKeysDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Renovar todas las claves")
+            .setMessage("Esto corta el acceso de todos los enlaces y QR anteriores. El equipo deberá recibir una invitación nueva para volver a comunicarse. ¿Querés continuar?")
+            .setPositiveButton("Renovar claves") { _, _ ->
+                if (orgs.rotateAll()) {
+                    reload()
+                    refresh()
+                    toast("Claves renovadas. Compartí invitaciones nuevas con el equipo.")
+                } else {
+                    toast("No se pudieron renovar las claves")
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun lockScreenPttDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("PTT con pantalla bloqueada")
+            .setMessage("Activá el servicio de teclas VIPLHIM en Accesibilidad. Después mantené Volumen + para hablar y soltalo para terminar. El servicio de red debe seguir activo; el comportamiento con pantalla apagada depende del fabricante del teléfono. Probalo antes de usarlo en un turno real.")
+            .setPositiveButton("Abrir Accesibilidad") { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNegativeButton("Ahora no", null)
             .show()
     }
 
@@ -876,5 +936,75 @@ class MainActivity : AppCompatActivity() {
         host?.stop()
         joiner?.stop()
         super.onDestroy()
+    }
+
+    private inner class CellGraphView(context: android.content.Context) : View(context) {
+        private var routes: List<Pair<String, Int>> = emptyList()
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(105, 201, 219)
+            strokeWidth = dp(2).toFloat()
+        }
+        private val centerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(31, 110, 212) }
+        private val nodeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 54, 68) }
+        private val nodeStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(105, 201, 219)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+        }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(239, 247, 249)
+            textAlign = Paint.Align.CENTER
+            textSize = dp(11).toFloat()
+        }
+        private val countText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = dp(15).toFloat()
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        fun setRoutes(value: List<Pair<String, Int>>) {
+            if (routes == value) return
+            routes = value
+            contentDescription = if (value.isEmpty()) "Célula sin enlaces activos" else
+                "Enlaces activos: " + value.joinToString { "${it.first}, ${it.second}" }
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val centerRadius = dp(32).toFloat()
+            val visible = routes.take(4).toMutableList()
+            if (routes.size > 4) visible += "+${routes.size - 4} rutas" to routes.drop(4).sumOf { it.second }
+            val orbit = minOf(width, height) * 0.31f
+            val points = visible.mapIndexed { index, route ->
+                val angle = -Math.PI / 2 + (2 * Math.PI * index / visible.size.coerceAtLeast(1))
+                Triple(cx + kotlin.math.cos(angle).toFloat() * orbit, cy + kotlin.math.sin(angle).toFloat() * orbit, route)
+            }
+            points.forEach { (x, y, _) -> canvas.drawLine(cx, cy, x, y, line) }
+
+            canvas.drawCircle(cx, cy, centerRadius, centerFill)
+            text.textSize = dp(10).toFloat()
+            text.typeface = Typeface.DEFAULT_BOLD
+            canvas.drawText(if (store.admin) "MASTER" else "EQUIPO", cx, cy + dp(4), text)
+            text.textSize = dp(11).toFloat()
+            text.typeface = Typeface.DEFAULT
+
+            val nodeRadius = dp(22).toFloat()
+            points.forEach { (x, y, route) ->
+                canvas.drawCircle(x, y, nodeRadius, nodeFill)
+                canvas.drawCircle(x, y, nodeRadius, nodeStroke)
+                canvas.drawText(route.second.toString(), x, y + dp(5), countText)
+                val shortName = route.first.removePrefix("Servidor canal ").take(15)
+                canvas.drawText(shortName, x, y + nodeRadius + dp(15), text)
+            }
+            if (visible.isEmpty()) {
+                text.color = Color.rgb(191, 208, 216)
+                canvas.drawText("Sin enlaces · esperando equipos", cx, cy + centerRadius + dp(24), text)
+                text.color = Color.rgb(239, 247, 249)
+            }
+        }
     }
 }

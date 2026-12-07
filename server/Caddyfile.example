@@ -1,0 +1,6 @@
+# Caddy obtiene y renueva un certificado TLS para este nombre público.
+# Para una red privada, configurá DNS interno/split DNS hacia la centralita,
+# manteniendo el mismo nombre y un certificado que Android pueda validar.
+relay.tuempresa.com {
+	reverse_proxy 127.0.0.1:8080
+}

@@ -75,6 +75,14 @@ class MeshRouter(
 
     fun neighbors(): Int = transports.sumOf { it.neighborCount() }
 
+    fun transportLinks(): List<Pair<String, Int>> = transports.mapNotNull { transport ->
+        try {
+            if (transport.isAvailable()) transport.name to transport.neighborCount() else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun sendVoice(opus: ByteArray) = originate(PacketType.VOICE, channel) { opus }
     fun sendEot() = originate(PacketType.EOT, channel) { ByteArray(0) }
 

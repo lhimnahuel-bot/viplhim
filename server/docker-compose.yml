@@ -1,0 +1,9 @@
+services:
+  viplhim-relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      ROOMS: ${VIPLHIM_ROOMS:?Configure ROOM y KEY generados por la app}
+    ports:
+      - "127.0.0.1:8080:8080"

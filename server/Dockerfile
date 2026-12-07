@@ -1,7 +1,10 @@
-FROM node:18-alpine
+FROM node:22-alpine
+
+ENV NODE_ENV=production PORT=8080
 WORKDIR /app
-COPY server/server.js ./server/server.js
-COPY web ./web
-ENV PORT=8080
+COPY --chown=node:node server.js ./server.js
+USER node
 EXPOSE 8080
-CMD ["node", "server/server.js"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD node -e "require('http').get('http://127.0.0.1:8080/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+CMD ["node", "server.js"]

@@ -52,7 +52,9 @@ object Templates {
         val title: String,
         val channels: List<String>,
         val roles: List<Role>,
-        val defaultButtons: List<QuickButtonDef> = emptyList()
+        val defaultButtons: List<QuickButtonDef> = emptyList(),
+        val description: String = "",
+        val defaultChecklist: List<ChecklistItemDef> = emptyList()
     )
 
     val all: List<Tpl> = listOf(
@@ -69,7 +71,7 @@ object Templates {
             )
         ),
         Tpl(
-            "pyme", "PyME / Comercio",
+            "pyme", "Empresa / PyME / Comercio",
             listOf("General", "Caja / Ventas", "Depósito / Stock", "Reparto", "Gerencia"),
             listOf(
                 Role("Dueño / Encargado", listOf(1, 2, 3, 4, 5)),
@@ -80,6 +82,12 @@ object Templates {
                 QuickButtonDef("p1", "Pedido listo", "Pedido listo para retirar o entregar.", 1, false),
                 QuickButtonDef("p2", "Falta stock", "Se requiere reposición urgente de mercadería.", 3, false),
                 QuickButtonDef("p3", "Asistencia en caja", "Se solicita encargado en caja.", 2, false)
+            ),
+            description = "Canales por sector, roles para cada puesto y avisos rápidos para ventas, depósito y reparto.",
+            defaultChecklist = listOf(
+                ChecklistItemDef("p_open_1", "Apertura: revisar caja y medios de pago"),
+                ChecklistItemDef("p_open_2", "Apertura: verificar stock prioritario"),
+                ChecklistItemDef("p_close_1", "Cierre: informar ventas y faltantes")
             )
         ),
         Tpl(
@@ -128,7 +136,7 @@ object Templates {
             )
         ),
         Tpl(
-            "restaurante", "Restaurante",
+            "restaurante", "Restaurante / Gastronomía",
             listOf("General", "Gerencia", "Cocina", "Salón", "Barra", "Delivery"),
             listOf(
                 Role("Gerencia", listOf(1, 2, 3, 4, 5, 6)),
@@ -136,6 +144,21 @@ object Templates {
                 Role("Salón", listOf(1, 4, 5)),
                 Role("Barra", listOf(1, 5)),
                 Role("Delivery", listOf(1, 6))
+            ),
+            defaultButtons = listOf(
+                QuickButtonDef("r_food_1", "Pedido a cocina", "Nuevo pedido. Revisar detalle en el sistema de comandas.", 3),
+                QuickButtonDef("r_food_2", "Pedido listo", "Pedido listo para retirar.", 3),
+                QuickButtonDef("r_floor_1", "Apoyo en salón", "Se necesita apoyo en salón.", 4),
+                QuickButtonDef("r_bar_1", "Reposición de barra", "Solicito reposición en barra.", 5),
+                QuickButtonDef("r_delivery_1", "Delivery listo", "Pedido listo para salir.", 6),
+                QuickButtonDef("r_manager_1", "Llamar a gerencia", "Solicito contacto de gerencia.", 2, true)
+            ),
+            description = "Cocina, salón, barra, delivery y gerencia con canales y avisos de un toque. El rol limita qué canales y botones recibe cada puesto.",
+            defaultChecklist = listOf(
+                ChecklistItemDef("r_open_1", "Apertura: revisar cocina y estaciones"),
+                ChecklistItemDef("r_open_2", "Apertura: verificar salón y baños"),
+                ChecklistItemDef("r_close_1", "Cierre: confirmar limpieza y equipos"),
+                ChecklistItemDef("r_close_2", "Cierre: informar faltantes para el próximo turno")
             )
         ),
         Tpl(
@@ -150,7 +173,7 @@ object Templates {
             )
         ),
         Tpl(
-            "empresa", "Empresa / Oficina",
+            "empresa", "Empresa / Operaciones",
             listOf("General", "Dirección", "Gerentes", "Administración", "Ventas", "Soporte técnico"),
             listOf(
                 Role("CEO / Dirección", listOf(1, 2, 3, 4, 5, 6)),
@@ -158,6 +181,18 @@ object Templates {
                 Role("Administración", listOf(1, 4)),
                 Role("Ventas", listOf(1, 5)),
                 Role("Soporte técnico", listOf(1, 6))
+            ),
+            defaultButtons = listOf(
+                QuickButtonDef("e_start", "Inicio de turno", "Inicio mi turno.", 1),
+                QuickButtonDef("e_help", "Pedir apoyo", "Solicito apoyo en mi puesto.", 1),
+                QuickButtonDef("e_incident", "Incidencia operativa", "Hay una incidencia operativa; revisar el canal del sector.", 1, true),
+                QuickButtonDef("e_close", "Fin de turno", "Finalizo mi turno.", 1)
+            ),
+            description = "Dirección, gerencia, administración, ventas y soporte. Cada rol recibe sus canales y avisos de trabajo.",
+            defaultChecklist = listOf(
+                ChecklistItemDef("e_open_1", "Apertura: revisar pendientes del turno"),
+                ChecklistItemDef("e_open_2", "Confirmar responsables y disponibilidad"),
+                ChecklistItemDef("e_close_1", "Cierre: dejar novedades para el próximo turno")
             )
         ),
         Tpl(
@@ -209,7 +244,8 @@ class OrgManager(private val store: SecureStore) {
         val modules = ModuleConfig(
             quickButtonsEnabled = true,
             checklistEnabled = true,
-            quickButtons = t.defaultButtons
+            quickButtons = t.defaultButtons,
+            checklist = t.defaultChecklist
         )
         store.orgJson = toJson(
             Org(name, t.id, t.channels.mapIndexed { i, nm -> ChannelDef(i + 1, nm, null) }, modules)
@@ -283,8 +319,11 @@ class OrgManager(private val store: SecureStore) {
             .toMap()
         val defs = o.channels.filter { it.n in chs }
         val master = store.master?.let { MeshCrypto.decOrNull(it) } ?: return null
+        val roleModules = o.modules.copy(
+            quickButtons = o.modules.quickButtons.filter { it.channel in chs }
+        )
         return Invite(
-            Org(o.name, o.template, defs, o.modules),
+            Org(o.name, o.template, defs, roleModules),
             master,
             secrets,
             System.currentTimeMillis() + ttlHours * 3600_000L,
@@ -324,6 +363,22 @@ class OrgManager(private val store: SecureStore) {
         if (!store.admin || channel !in 2..MeshCrypto.MAX_CHANNELS) return
         store.setSecret(channel, MeshCrypto.enc(MeshCrypto.randomKey()))
         org()?.let { o -> store.activeGroupId?.let { store.saveCurrentGroup(it, o.name) } }
+    }
+
+    fun rotateAll(): Boolean {
+        if (!store.admin) return false
+        val o = org() ?: return false
+        val oldGroupId = store.activeGroupId ?: return false
+        val master = MeshCrypto.randomKey()
+        store.master = MeshCrypto.enc(master)
+        store.clearSecrets()
+        o.channels.filter { it.n != MeshCrypto.GENERAL }.forEach { channel ->
+            store.setSecret(channel.n, MeshCrypto.enc(MeshCrypto.randomKey()))
+        }
+        store.removeSavedGroup(oldGroupId)
+        val newGroupId = MeshCrypto.hex(master).take(12)
+        store.saveCurrentGroup(newGroupId, o.name)
+        return true
     }
 
     fun serverConfig(channel: Int): Pair<String, String>? {

@@ -194,4 +194,8 @@ class SecureStore(ctx: Context) {
             }
         }
     }
+
+    fun removeSavedGroup(groupId: String) {
+        writeGroups(listGroups().filterNot { it.id == groupId })
+    }
 }

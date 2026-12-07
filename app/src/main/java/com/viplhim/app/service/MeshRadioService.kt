@@ -308,6 +308,8 @@ class MeshRadioService : Service() {
     fun peers(): List<Pair<Int, String>> =
         identity.peers.map { it.key to it.value.name }.sortedBy { it.second }
 
+    fun transportLinks(): List<Pair<String, Int>> = router?.transportLinks().orEmpty()
+
     private fun notification(blind: Boolean): Notification {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val alertPi = PendingIntent.getService(
